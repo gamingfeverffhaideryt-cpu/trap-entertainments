@@ -20,11 +20,16 @@ import {
   X,
   ChevronRight,
   Flag,
+  Trash2,
+  KeyRound,
+  ShieldAlert,
 } from "lucide-react";
 
 // ==========================================
-// 1. STRICT TYPESCRIPT INTERFACES
+// 1. OWNER ADMIN KEY (CHANGE THIS TO YOUR OWN)
 // ==========================================
+const OWNER_ADMIN_KEY = "tixora-owner-2026";
+
 type Category =
   | "Concerts"
   | "Music Festivals"
@@ -112,8 +117,23 @@ const POSTER_THEMES = [
   "from-amber-950/40 via-zinc-900 to-black",
 ];
 
-const EVENTS_STORAGE_KEY = "tixora_custom_events_v1";
-const LISTINGS_STORAGE_KEY = "tixora_custom_listings_v1";
+const EVENTS_STORAGE_KEY = "tixora_owner_events_v2";
+const LISTINGS_STORAGE_KEY = "tixora_owner_listings_v2";
+const ORDERS_STORAGE_KEY = "tixora_owner_orders_v2";
+
+function sanitizePositiveInt(val: number, fallback: number, max = 50): number {
+  if (!Number.isFinite(val) || Number.isNaN(val)) return fallback;
+  const floored = Math.floor(val);
+  if (floored < 1) return 1;
+  if (floored > max) return max;
+  return floored;
+}
+
+function sanitizePositiveAmount(val: number, fallback: number): number {
+  if (!Number.isFinite(val) || Number.isNaN(val)) return fallback;
+  const rounded = Math.round(val);
+  return rounded < 1 ? 1 : rounded;
+}
 
 export default function TixoraMarketplace() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("home");
@@ -121,6 +141,11 @@ export default function TixoraMarketplace() {
   const [listings, setListings] = useState<TicketListing[]>([]);
   const [selectedEventId, setSelectedEventId] = useState<string>("");
   const [hydrated, setHydrated] = useState<boolean>(false);
+
+  // Owner Admin Lock State
+  const [isOwnerUnlocked, setIsOwnerUnlocked] = useState<boolean>(false);
+  const [adminKeyInput, setAdminKeyInput] = useState<string>("");
+  const [adminAuthError, setAdminAuthError] = useState<string | null>(null);
 
   const [savedEventIds, setSavedEventIds] = useState<string[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -130,7 +155,7 @@ export default function TixoraMarketplace() {
   const [upiId, setUpiId] = useState<string>("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Add Event Form State (so you can add real events without hardcoded mock events)
+  // Owner-Only Add Event Form State
   const [evtTitle, setEvtTitle] = useState<string>("");
   const [evtArtist, setEvtArtist] = useState<string>("");
   const [evtCategory, setEvtCategory] = useState<Category>("DJ Events");
@@ -150,10 +175,10 @@ export default function TixoraMarketplace() {
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [selectedCity, setSelectedCity] = useState<string>("All");
   const [selectedDateFilter, setSelectedDateFilter] = useState<string>("All");
-  const [maxPrice, setMaxPrice] = useState<number>(15000);
+  const [maxPrice, setMaxPrice] = useState<number>(25000);
   const [verifiedOnly, setVerifiedOnly] = useState<boolean>(false);
 
-  // Seller Create Listing Form State
+  // Seller / User Ticket Submission Form State (Always starts PENDING_VERIFICATION)
   const [newEventId, setNewEventId] = useState<string>("");
   const [newSellerName, setNewSellerName] = useState<string>("");
   const [newCategory, setNewCategory] = useState<Category>("DJ Events");
@@ -168,7 +193,7 @@ export default function TixoraMarketplace() {
   );
 
   // Checkout Modal State
-  const [checkoutListing, setCheckoutListing] = useState<TicketListing | null>(
+  const [checkoutListingId, setCheckoutListingId] = useState<string | null>(
     null
   );
   const [checkoutQty, setCheckoutQty] = useState<number>(1);
@@ -179,7 +204,7 @@ export default function TixoraMarketplace() {
   );
 
   // Report Fraud Modal State
-  const [reportTarget, setReportTarget] = useState<TicketListing | null>(null);
+  const [reportTargetId, setReportTargetId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState<string>(
     "Suspected duplicate barcode / unverified screenshot"
   );
@@ -204,6 +229,13 @@ export default function TixoraMarketplace() {
           setListings(parsedListings);
         }
       }
+      const rawOrders = window.localStorage.getItem(ORDERS_STORAGE_KEY);
+      if (rawOrders) {
+        const parsedOrders = JSON.parse(rawOrders) as OrderRecord[];
+        if (Array.isArray(parsedOrders)) {
+          setOrders(parsedOrders);
+        }
+      }
     } catch {
       // Ignore storage read errors
     } finally {
@@ -219,34 +251,52 @@ export default function TixoraMarketplace() {
         LISTINGS_STORAGE_KEY,
         JSON.stringify(listings)
       );
+      window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
     } catch {
       // Ignore storage write errors
     }
-  }, [events, listings, hydrated]);
+  }, [events, listings, orders, hydrated]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleAddEvent = (e: React.FormEvent) => {
+  const handleUnlockAdmin = (e: React.FormEvent) => {
     e.preventDefault();
+    if (adminKeyInput.trim() === OWNER_ADMIN_KEY) {
+      setIsOwnerUnlocked(true);
+      setAdminAuthError(null);
+      setAdminKeyInput("");
+      showToast("Owner Admin unlocked.");
+    } else {
+      setAdminAuthError("Invalid owner key.");
+    }
+  };
+
+  // Owner-only event creation
+  const handleOwnerAddEvent = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isOwnerUnlocked) {
+      showToast("Unauthorized: Unlock Admin first.");
+      return;
+    }
     if (!evtTitle.trim() || !evtVenue.trim() || !evtDate.trim()) {
-      showToast("Please enter event title, date, and venue.");
+      showToast("Enter event title, date, and venue.");
       return;
     }
 
     const createdEvent: EventItem = {
       id: `evt-${Date.now().toString(36)}`,
       title: evtTitle.trim().toUpperCase(),
-      artist: evtArtist.trim() || "Featured Lineup",
+      artist: evtArtist.trim() || "Lineup TBA",
       category: evtCategory,
       date: evtDate.trim(),
       dateFilter: evtDateFilter,
       time: evtTime.trim() || "8:00 PM IST",
       venue: evtVenue.trim(),
       city: evtCity.trim() || "Bengaluru",
-      originalPrice: evtOriginalPrice,
+      originalPrice: sanitizePositiveAmount(evtOriginalPrice, 1000),
       posterGradient:
         POSTER_THEMES[events.length % POSTER_THEMES.length] || POSTER_THEMES[0],
       badgeText: evtBadge.trim() || "VERIFIED DROP",
@@ -263,8 +313,28 @@ export default function TixoraMarketplace() {
     setEvtDate("");
     setEvtVenue("");
     setEvtDescription("");
-    showToast(`Added event: ${createdEvent.title}`);
+    showToast(`Published event: ${createdEvent.title}`);
   };
+
+  const handleOwnerDeleteEvent = (eventId: string) => {
+    if (!isOwnerUnlocked) return;
+    setEvents((prev) => prev.filter((ev) => ev.id !== eventId));
+    setListings((prev) => prev.filter((lst) => lst.eventId !== eventId));
+    if (selectedEventId === eventId) {
+      setSelectedEventId("");
+    }
+    if (newEventId === eventId) {
+      setNewEventId("");
+    }
+    showToast("Event and its listings removed.");
+  };
+
+  const cityOptions = useMemo(() => {
+    const unique = Array.from(
+      new Set(events.map((e) => e.city.trim()).filter(Boolean))
+    );
+    return unique;
+  }, [events]);
 
   const filteredEvents = useMemo(() => {
     return events.filter((ev) => {
@@ -278,7 +348,9 @@ export default function TixoraMarketplace() {
 
       const matchesCat =
         selectedCategory === "All" || ev.category === selectedCategory;
-      const matchesCity = selectedCity === "All" || ev.city === selectedCity;
+      const matchesCity =
+        selectedCity === "All" ||
+        ev.city.toLowerCase() === selectedCity.toLowerCase();
       const matchesDate =
         selectedDateFilter === "All" || ev.dateFilter === selectedDateFilter;
 
@@ -290,7 +362,7 @@ export default function TixoraMarketplace() {
 
       const matchesPrice = lowestPrice <= maxPrice;
       const hasVerified = eventListings.some(
-        (l) => l.verificationStatus === "VERIFIED"
+        (l) => l.verificationStatus === "VERIFIED" && l.quantity > 0
       );
       const matchesVerified = !verifiedOnly || hasVerified;
 
@@ -321,6 +393,16 @@ export default function TixoraMarketplace() {
     ? listings.filter((l) => l.eventId === activeEvent.id && l.quantity > 0)
     : [];
 
+  const checkoutListing = useMemo(() => {
+    if (!checkoutListingId) return null;
+    return listings.find((l) => l.id === checkoutListingId) || null;
+  }, [checkoutListingId, listings]);
+
+  const reportTarget = useMemo(() => {
+    if (!reportTargetId) return null;
+    return listings.find((l) => l.id === reportTargetId) || null;
+  }, [reportTargetId, listings]);
+
   const openEventDetails = (eventId: string) => {
     setSelectedEventId(eventId);
     setActiveTab("event-detail");
@@ -337,30 +419,35 @@ export default function TixoraMarketplace() {
     );
   };
 
+  // New ticket submissions always start PENDING_VERIFICATION until owner approves
   const handleCreateListing = (e: React.FormEvent) => {
     e.preventDefault();
     const targetEventId = newEventId || events[0]?.id;
     if (!targetEventId) {
-      showToast("Add an event first before listing passes.");
+      showToast("No active events available yet.");
       return;
     }
     if (!newTier.trim() || !newProofName.trim()) {
-      showToast("Please enter pass tier and upload proof of ownership.");
+      showToast("Enter pass tier and upload proof of ownership.");
       return;
     }
 
+    const safeQty = sanitizePositiveInt(newQuantity, 1, 20);
+    const safeOrig = sanitizePositiveAmount(newOriginalPrice, 500);
+    const safeAsk = sanitizePositiveAmount(newAskingPrice, 500);
+
     const created: TicketListing = {
-      id: `lst-${Date.now().toString().slice(-4)}`,
+      id: `lst-${Date.now().toString(36)}`,
       eventId: targetEventId,
-      sellerName: newSellerName.trim() || "Verified Seller",
+      sellerName: newSellerName.trim() || "Ticket Holder",
       tier: newTier.trim(),
       section: newSection.trim() || "General Allocation",
-      quantity: newQuantity,
-      originalPrice: newOriginalPrice,
-      askingPrice: newAskingPrice,
+      quantity: safeQty,
+      originalPrice: safeOrig,
+      askingPrice: safeAsk,
       verificationStatus: "PENDING_VERIFICATION",
-      proofFileName: newProofName,
-      transferMethod: newTransferMethod,
+      proofFileName: newProofName.trim(),
+      transferMethod: newTransferMethod.trim() || "Official App Transfer",
     };
 
     setListings((prev) => [created, ...prev]);
@@ -368,40 +455,55 @@ export default function TixoraMarketplace() {
     setNewSection("");
     setNewProofName("");
     showToast(
-      "Listing submitted! Status is PENDING_VERIFICATION until approved."
+      "Submitted for verification. Passes stay locked until owner approval."
     );
   };
 
   const startCheckout = (listing: TicketListing) => {
     if (listing.verificationStatus !== "VERIFIED") {
-      showToast(
-        "Blocked: Unverified passes cannot be purchased until verification passes."
-      );
+      showToast("Blocked: Only owner-verified passes can be purchased.");
       return;
     }
-    setCheckoutListing(listing);
+    if (listing.quantity < 1) {
+      showToast("This listing is sold out.");
+      return;
+    }
+    setCheckoutListingId(listing.id);
     setCheckoutQty(1);
     setConfirmedOrder(null);
     setPaymentProcessing(false);
   };
 
   const handleConfirmPayment = () => {
-    if (!checkoutListing) return;
+    if (!checkoutListing || paymentProcessing) return;
+
+    const latest = listings.find((l) => l.id === checkoutListing.id);
+    if (
+      !latest ||
+      latest.verificationStatus !== "VERIFIED" ||
+      latest.quantity < 1
+    ) {
+      showToast("Listing is no longer available for purchase.");
+      setCheckoutListingId(null);
+      return;
+    }
+
+    const validQty = Math.min(Math.max(1, checkoutQty), latest.quantity);
     setPaymentProcessing(true);
 
     setTimeout(() => {
-      const subtotal = checkoutListing.askingPrice * checkoutQty;
+      const subtotal = latest.askingPrice * validQty;
       const buyerFee = Math.round(subtotal * 0.08);
       const gst = Math.round(buyerFee * 0.18);
       const totalPaid = subtotal + buyerFee + gst;
 
-      const eventObj = events.find((e) => e.id === checkoutListing.eventId);
+      const eventObj = events.find((e) => e.id === latest.eventId);
 
       const order: OrderRecord = {
         id: `TXR-${Math.floor(10000 + Math.random() * 90000)}`,
         eventTitle: eventObj ? eventObj.title : "Event Pass",
-        tier: checkoutListing.tier,
-        quantity: checkoutQty,
+        tier: latest.tier,
+        quantity: validQty,
         totalPaid,
         date: new Date().toLocaleDateString("en-IN", {
           day: "2-digit",
@@ -414,8 +516,8 @@ export default function TixoraMarketplace() {
       setOrders((prev) => [order, ...prev]);
       setListings((prev) =>
         prev.map((item) =>
-          item.id === checkoutListing.id
-            ? { ...item, quantity: Math.max(0, item.quantity - checkoutQty) }
+          item.id === latest.id
+            ? { ...item, quantity: Math.max(0, item.quantity - validQty) }
             : item
         )
       );
@@ -434,13 +536,17 @@ export default function TixoraMarketplace() {
       setPaymentProcessing(false);
       setConfirmedOrder(order);
       showToast("Payment confirmed! Order added to My Purchases.");
-    }, 800);
+    }, 700);
   };
 
   const handleAdminVerify = (
     listingId: string,
     decision: "VERIFIED" | "REJECTED"
   ) => {
+    if (!isOwnerUnlocked) {
+      showToast("Unauthorized: Unlock Admin first.");
+      return;
+    }
     setListings((prev) =>
       prev.map((l) =>
         l.id === listingId
@@ -450,7 +556,7 @@ export default function TixoraMarketplace() {
     );
     showToast(
       decision === "VERIFIED"
-        ? "Listing approved — VERIFIED badge is now active."
+        ? "Approved — listing is now VERIFIED and purchasable."
         : "Listing rejected."
     );
   };
@@ -465,20 +571,24 @@ export default function TixoraMarketplace() {
           : l
       )
     );
-    setReportTarget(null);
-    showToast("Listing flagged for review.");
+    setReportTargetId(null);
+    showToast("Flagged for owner review.");
   };
 
   const handleWithdrawEarnings = () => {
-    if (eligibleBalance <= 0) return;
-    if (!upiId.trim()) {
-      showToast("Enter a UPI ID first.");
+    if (eligibleBalance <= 0) {
+      showToast("No eligible balance to withdraw.");
+      return;
+    }
+    const cleanUpi = upiId.trim();
+    if (!cleanUpi || !cleanUpi.includes("@")) {
+      showToast("Enter a valid UPI ID (e.g., name@upi).");
       return;
     }
     const amount = eligibleBalance;
     setWithdrawnTotal((prev) => prev + amount);
     setEligibleBalance(0);
-    showToast(`₹${amount.toLocaleString("en-IN")} withdrawn to ${upiId}`);
+    showToast(`₹${amount.toLocaleString("en-IN")} withdrawn to ${cleanUpi}`);
   };
 
   const unreadCount = notifications.filter((n) => n.unread).length;
@@ -655,7 +765,6 @@ export default function TixoraMarketplace() {
             </div>
           </section>
 
-          {/* Events Section (No Sample Events) */}
           <section className="mx-auto max-w-7xl px-4 sm:px-6 py-16 space-y-8">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
@@ -680,19 +789,18 @@ export default function TixoraMarketplace() {
             {events.length === 0 ? (
               <div className="rounded-3xl border border-white/10 bg-zinc-950 p-10 text-center space-y-4">
                 <p className="text-lg font-black text-white">
-                  No events added yet
+                  No events published yet
                 </p>
                 <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto">
-                  Create your first event drop to start listing and selling
-                  verified passes on TIXORA.
+                  Unlock Admin to publish events and verify ticket passes.
                 </p>
                 <button
                   type="button"
-                  onClick={() => setActiveTab("explore")}
+                  onClick={() => setActiveTab("admin")}
                   className="inline-flex items-center gap-2 rounded-xl bg-[#C5FF00] px-5 py-3 text-xs font-black uppercase tracking-wider text-black"
                 >
-                  <Plus className="h-4 w-4" />
-                  <span>Add Your First Event</span>
+                  <KeyRound className="h-4 w-4" />
+                  <span>Go to Admin</span>
                 </button>
               </div>
             ) : (
@@ -780,10 +888,10 @@ export default function TixoraMarketplace() {
       )}
 
       {/* ==========================================
-          VIEW 2: EXPLORE EVENTS + ADD EVENT
+          VIEW 2: EXPLORE EVENTS (READ-ONLY FOR PUBLIC)
       ========================================== */}
       {activeTab === "explore" && (
-        <main className="mx-auto max-w-7xl px-4 sm:px-6 py-10 space-y-10">
+        <main className="mx-auto max-w-7xl px-4 sm:px-6 py-10 space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/10 pb-6">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#C5FF00]">
@@ -806,89 +914,6 @@ export default function TixoraMarketplace() {
             </div>
           </div>
 
-          {/* Add Event Form */}
-          <form
-            onSubmit={handleAddEvent}
-            className="rounded-3xl border border-white/10 bg-zinc-950 p-6 space-y-4"
-          >
-            <h2 className="text-lg font-black text-white flex items-center gap-2">
-              <Plus className="h-4 w-4 text-[#C5FF00]" />
-              <span>Add Event</span>
-            </h2>
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <input
-                type="text"
-                required
-                value={evtTitle}
-                onChange={(e) => setEvtTitle(e.target.value)}
-                placeholder="Event name"
-                className="rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#C5FF00]"
-              />
-              <input
-                type="text"
-                value={evtArtist}
-                onChange={(e) => setEvtArtist(e.target.value)}
-                placeholder="Artist / performer"
-                className="rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#C5FF00]"
-              />
-              <select
-                value={evtCategory}
-                onChange={(e) => setEvtCategory(e.target.value as Category)}
-                className="rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#C5FF00]"
-              >
-                {CATEGORIES.filter((c) => c !== "All").map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="text"
-                required
-                value={evtDate}
-                onChange={(e) => setEvtDate(e.target.value)}
-                placeholder="Date (e.g., Sat, 20 Dec 2026)"
-                className="rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#C5FF00]"
-              />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <input
-                type="text"
-                required
-                value={evtVenue}
-                onChange={(e) => setEvtVenue(e.target.value)}
-                placeholder="Venue"
-                className="rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#C5FF00]"
-              />
-              <input
-                type="text"
-                required
-                value={evtCity}
-                onChange={(e) => setEvtCity(e.target.value)}
-                placeholder="City"
-                className="rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#C5FF00]"
-              />
-              <input
-                type="number"
-                min={1}
-                required
-                value={evtOriginalPrice}
-                onChange={(e) => setEvtOriginalPrice(Number(e.target.value))}
-                placeholder="Original price (₹)"
-                className="rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#C5FF00]"
-              />
-              <button
-                type="submit"
-                className="rounded-xl bg-[#C5FF00] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-black hover:brightness-110"
-              >
-                Publish Event
-              </button>
-            </div>
-          </form>
-
-          {/* Category Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {CATEGORIES.map((cat) => (
               <button
@@ -906,21 +931,23 @@ export default function TixoraMarketplace() {
             ))}
           </div>
 
-          {/* Filter Bar */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 rounded-2xl border border-white/10 bg-zinc-950 p-4">
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1.5">
                 City
               </label>
-              <input
-                type="text"
-                value={selectedCity === "All" ? "" : selectedCity}
-                onChange={(e) =>
-                  setSelectedCity(e.target.value.trim() || "All")
-                }
-                placeholder="All Cities (or type city)"
+              <select
+                value={selectedCity}
+                onChange={(e) => setSelectedCity(e.target.value)}
                 className="w-full rounded-xl border border-white/10 bg-black px-3 py-2 text-xs font-semibold text-white outline-none focus:border-[#C5FF00]"
-              />
+              >
+                <option value="All">All Cities</option>
+                {cityOptions.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -972,21 +999,20 @@ export default function TixoraMarketplace() {
 
           {filteredEvents.length === 0 ? (
             <div className="rounded-3xl border border-white/10 bg-zinc-950 p-10 text-center text-xs sm:text-sm text-zinc-400">
-              No matching events found. Add an event above or adjust your
-              filters.
+              No matching events found.
             </div>
           ) : (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filteredEvents.map((ev) => {
                 const evListings = listings.filter((l) => l.eventId === ev.id);
                 const verifiedListings = evListings.filter(
-                  (l) => l.verificationStatus === "VERIFIED"
+                  (l) => l.verificationStatus === "VERIFIED" && l.quantity > 0
                 );
                 const lowestAsk =
-                  evListings.length > 0
-                    ? Math.min(...evListings.map((l) => l.askingPrice))
+                  verifiedListings.length > 0
+                    ? Math.min(...verifiedListings.map((l) => l.askingPrice))
                     : ev.originalPrice;
-                const qtyAvailable = evListings.reduce(
+                const qtyAvailable = verifiedListings.reduce(
                   (sum, l) => sum + l.quantity,
                   0
                 );
@@ -1101,7 +1127,7 @@ export default function TixoraMarketplace() {
 
           {!activeEvent ? (
             <div className="rounded-3xl border border-white/10 bg-zinc-950 p-10 text-center text-xs text-zinc-400">
-              No event selected. Add an event in Explore Events first.
+              No event selected.
             </div>
           ) : (
             <>
@@ -1165,8 +1191,7 @@ export default function TixoraMarketplace() {
 
                 {activeEventListings.length === 0 ? (
                   <div className="rounded-3xl border border-white/10 bg-zinc-950 p-10 text-center text-zinc-400 text-sm">
-                    No ticket listings for this event yet. Use Sell Tickets to
-                    add one.
+                    No available ticket listings for this event right now.
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -1229,7 +1254,7 @@ export default function TixoraMarketplace() {
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
-                                onClick={() => setReportTarget(item)}
+                                onClick={() => setReportTargetId(item.id)}
                                 className="rounded-xl border border-white/10 p-3 text-zinc-500 hover:border-red-500/50 hover:text-red-400 transition-colors"
                                 title="Report suspicious listing"
                               >
@@ -1262,17 +1287,17 @@ export default function TixoraMarketplace() {
       )}
 
       {/* ==========================================
-          VIEW 4: SELL TICKETS DASHBOARD
+          VIEW 4: SELL TICKETS (PENDING UNTIL APPROVED)
       ========================================== */}
       {activeTab === "sell" && (
         <main className="mx-auto max-w-7xl px-4 sm:px-6 py-10 space-y-10">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/10 pb-6">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.25em] text-[#C5FF00]">
-                Seller Studio
+                Ticket Submissions &amp; Payouts
               </p>
               <h1 className="text-3xl sm:text-5xl font-black tracking-tight mt-1">
-                List &amp; Cash Out
+                List Passes for Verification
               </h1>
             </div>
           </div>
@@ -1291,7 +1316,7 @@ export default function TixoraMarketplace() {
                   value={upiId}
                   onChange={(e) => setUpiId(e.target.value)}
                   className="w-full rounded-xl border border-white/10 bg-black px-3 py-2 text-xs text-white outline-none"
-                  placeholder="Enter UPI ID"
+                  placeholder="Enter UPI ID (e.g. name@upi)"
                 />
                 <button
                   type="button"
@@ -1316,13 +1341,17 @@ export default function TixoraMarketplace() {
 
             <div className="rounded-3xl border border-white/10 bg-zinc-950 p-6 space-y-2">
               <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">
-                Total Listings
+                Verified Live Passes
               </span>
               <div className="text-3xl font-black text-white">
-                {listings.length}
+                {
+                  listings.filter(
+                    (l) => l.verificationStatus === "VERIFIED" && l.quantity > 0
+                  ).length
+                }
               </div>
               <p className="text-xs text-zinc-500">
-                Verified before going purchasable
+                Only owner-approved passes can be bought
               </p>
             </div>
           </div>
@@ -1333,7 +1362,7 @@ export default function TixoraMarketplace() {
               className="lg:col-span-7 rounded-3xl border border-white/10 bg-zinc-950 p-6 sm:p-8 space-y-5"
             >
               <h2 className="text-xl font-black text-white">
-                Create Ticket Listing
+                Submit Ticket Pass
               </h2>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -1347,7 +1376,7 @@ export default function TixoraMarketplace() {
                     className="w-full rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#C5FF00]"
                   >
                     {events.length === 0 ? (
-                      <option value="">Add an event in Explore first</option>
+                      <option value="">No events published yet</option>
                     ) : (
                       events.map((ev) => (
                         <option key={ev.id} value={ev.id}>
@@ -1366,7 +1395,7 @@ export default function TixoraMarketplace() {
                     type="text"
                     value={newSellerName}
                     onChange={(e) => setNewSellerName(e.target.value)}
-                    placeholder="Your name or handle"
+                    placeholder="Your name"
                     className="w-full rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#C5FF00]"
                   />
                 </div>
@@ -1438,7 +1467,7 @@ export default function TixoraMarketplace() {
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
-                    Quantity
+                    Quantity (1–20)
                   </label>
                   <input
                     type="number"
@@ -1509,9 +1538,10 @@ export default function TixoraMarketplace() {
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-[#C5FF00] py-3.5 text-sm font-black uppercase tracking-wider text-black hover:brightness-110 transition-all"
+                disabled={events.length === 0}
+                className="w-full rounded-xl bg-[#C5FF00] py-3.5 text-sm font-black uppercase tracking-wider text-black hover:brightness-110 disabled:opacity-40 transition-all"
               >
-                Submit Listing for Verification
+                Submit for Owner Verification
               </button>
             </form>
 
@@ -1519,7 +1549,7 @@ export default function TixoraMarketplace() {
               <h2 className="text-xl font-black text-white">Listings Queue</h2>
               {listings.length === 0 ? (
                 <div className="rounded-2xl border border-white/10 bg-zinc-950 p-6 text-xs text-zinc-400">
-                  No listings created yet.
+                  No listings submitted yet.
                 </div>
               ) : (
                 listings.map((lst) => {
@@ -1546,7 +1576,7 @@ export default function TixoraMarketplace() {
                         </span>
                       </div>
                       <p className="font-bold text-white text-sm">
-                        {lst.tier} ({lst.quantity}x)
+                        {lst.tier} ({lst.quantity} left)
                       </p>
                       <div className="flex items-center justify-between text-xs text-zinc-500">
                         <span>Proof: {lst.proofFileName}</span>
@@ -1679,16 +1709,16 @@ export default function TixoraMarketplace() {
           <div className="grid gap-6 md:grid-cols-2">
             {[
               {
-                title: "1. Proof Verification Before Purchase",
-                desc: "Every listing requires ownership proof and stays pending until verified.",
+                title: "1. Owner-Only Event & Proof Approval",
+                desc: "Events are published strictly by the store owner, and ticket listings stay locked until proof is verified.",
               },
               {
                 title: "2. Escrow Hold",
-                desc: "Buyer payments are held until ticket transfer is confirmed.",
+                desc: "Payments are held until official ticket transfer is confirmed.",
               },
               {
                 title: "3. Fraud Reporting",
-                desc: "Flag suspicious listings directly for moderation review.",
+                desc: "Flag suspicious listings directly for owner moderation.",
               },
               {
                 title: "4. Refund & Dispute Handling",
@@ -1712,124 +1742,304 @@ export default function TixoraMarketplace() {
       )}
 
       {/* ==========================================
-          VIEW 7: ADMIN DASHBOARD
+          VIEW 7: OWNER ADMIN CONSOLE (KEY-LOCKED)
       ========================================== */}
       {activeTab === "admin" && (
         <main className="mx-auto max-w-7xl px-4 sm:px-6 py-10 space-y-8">
-          <div className="border-b border-white/10 pb-6">
-            <span className="text-xs font-bold uppercase tracking-[0.25em] text-[#C5FF00]">
-              Moderation
-            </span>
-            <h1 className="text-3xl sm:text-4xl font-black tracking-tight mt-1">
-              TIXORA Admin Queue
-            </h1>
-          </div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-6">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-[0.25em] text-[#C5FF00]">
+                Store Owner Controls
+              </span>
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight mt-1">
+                TIXORA Admin Console
+              </h1>
+            </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              { label: "Total Events", value: events.length },
-              {
-                label: "Verified Listings",
-                value: listings.filter(
-                  (l) => l.verificationStatus === "VERIFIED"
-                ).length,
-              },
-              {
-                label: "Pending Verifications",
-                value: listings.filter(
-                  (l) => l.verificationStatus === "PENDING_VERIFICATION"
-                ).length,
-              },
-              {
-                label: "Reported Listings",
-                value: listings.filter((l) => l.reported).length,
-              },
-            ].map((kpi) => (
-              <div
-                key={kpi.label}
-                className="rounded-2xl border border-white/10 bg-zinc-950 p-5"
+            {isOwnerUnlocked && (
+              <button
+                type="button"
+                onClick={() => setIsOwnerUnlocked(false)}
+                className="rounded-xl border border-white/15 bg-zinc-950 px-4 py-2 text-xs font-bold text-zinc-300 hover:text-white"
               >
-                <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-                  {kpi.label}
-                </p>
-                <p className="text-2xl sm:text-3xl font-black text-white mt-1">
-                  {kpi.value}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          <div className="rounded-3xl border border-white/10 bg-zinc-950 p-6 space-y-4">
-            <h2 className="text-xl font-black text-white">
-              Ticket Verification Queue
-            </h2>
-
-            {listings.length === 0 ? (
-              <p className="text-xs text-zinc-500">
-                No listings waiting for verification.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {listings.map((item) => {
-                  const ev = events.find((e) => e.id === item.eventId);
-                  return (
-                    <div
-                      key={item.id}
-                      className="rounded-2xl border border-white/10 bg-black p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-sm text-white">
-                            {ev?.title || "Event"} — {item.tier}
-                          </span>
-                          <span
-                            className={`rounded px-2 py-0.5 text-[10px] font-black ${
-                              item.verificationStatus === "VERIFIED"
-                                ? "bg-[#C5FF00]/15 text-[#C5FF00]"
-                                : item.verificationStatus === "REJECTED"
-                                ? "bg-red-500/15 text-red-400"
-                                : "bg-amber-500/15 text-amber-400"
-                            }`}
-                          >
-                            {item.verificationStatus}
-                          </span>
-                          {item.reported && (
-                            <span className="rounded bg-red-500/20 px-2 py-0.5 text-[10px] font-black text-red-400">
-                              FLAGGED: {item.reportReason}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-zinc-400">
-                          Proof:{" "}
-                          <span className="text-white underline">
-                            {item.proofFileName}
-                          </span>{" "}
-                          • Ask: ₹{item.askingPrice.toLocaleString("en-IN")}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleAdminVerify(item.id, "VERIFIED")}
-                          className="rounded-xl bg-[#C5FF00] px-4 py-2 text-xs font-black text-black hover:brightness-110"
-                        >
-                          Approve Proof
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleAdminVerify(item.id, "REJECTED")}
-                          className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2 text-xs font-bold text-red-400 hover:bg-red-500/20"
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                Lock Admin
+              </button>
             )}
           </div>
+
+          {!isOwnerUnlocked ? (
+            <form
+              onSubmit={handleUnlockAdmin}
+              className="max-w-md rounded-3xl border border-white/15 bg-zinc-950 p-6 sm:p-8 space-y-4"
+            >
+              <div className="flex items-center gap-2 text-[#C5FF00] text-xs font-bold uppercase tracking-widest">
+                <ShieldAlert className="h-4 w-4" />
+                <span>Restricted to Store Owner</span>
+              </div>
+              <h2 className="text-xl font-black text-white">
+                Enter Owner Admin Key
+              </h2>
+              <p className="text-xs text-zinc-400">
+                Only you can add events, delete events, and approve or reject
+                ticket proofs.
+              </p>
+
+              {adminAuthError && (
+                <p className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300">
+                  {adminAuthError}
+                </p>
+              )}
+
+              <input
+                type="password"
+                value={adminKeyInput}
+                onChange={(e) => setAdminKeyInput(e.target.value)}
+                placeholder="Owner key"
+                className="w-full rounded-xl border border-white/15 bg-black px-4 py-3 text-sm text-white outline-none focus:border-[#C5FF00]"
+              />
+
+              <button
+                type="submit"
+                className="w-full rounded-xl bg-[#C5FF00] py-3 text-xs font-black uppercase tracking-wider text-black hover:brightness-110"
+              >
+                Unlock Admin Console
+              </button>
+            </form>
+          ) : (
+            <div className="space-y-8">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {[
+                  { label: "Published Events", value: events.length },
+                  {
+                    label: "Verified Listings",
+                    value: listings.filter(
+                      (l) => l.verificationStatus === "VERIFIED"
+                    ).length,
+                  },
+                  {
+                    label: "Pending Verifications",
+                    value: listings.filter(
+                      (l) => l.verificationStatus === "PENDING_VERIFICATION"
+                    ).length,
+                  },
+                  {
+                    label: "Reported Listings",
+                    value: listings.filter((l) => l.reported).length,
+                  },
+                ].map((kpi) => (
+                  <div
+                    key={kpi.label}
+                    className="rounded-2xl border border-white/10 bg-zinc-950 p-5"
+                  >
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                      {kpi.label}
+                    </p>
+                    <p className="text-2xl sm:text-3xl font-black text-white mt-1">
+                      {kpi.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Owner-Only Add Event Form */}
+              <form
+                onSubmit={handleOwnerAddEvent}
+                className="rounded-3xl border border-white/10 bg-zinc-950 p-6 space-y-4"
+              >
+                <h2 className="text-lg font-black text-white flex items-center gap-2">
+                  <Plus className="h-4 w-4 text-[#C5FF00]" />
+                  <span>Add New Event (Owner Only)</span>
+                </h2>
+
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <input
+                    type="text"
+                    required
+                    value={evtTitle}
+                    onChange={(e) => setEvtTitle(e.target.value)}
+                    placeholder="Event name"
+                    className="rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#C5FF00]"
+                  />
+                  <input
+                    type="text"
+                    value={evtArtist}
+                    onChange={(e) => setEvtArtist(e.target.value)}
+                    placeholder="Artist / performer"
+                    className="rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#C5FF00]"
+                  />
+                  <select
+                    value={evtCategory}
+                    onChange={(e) =>
+                      setEvtCategory(e.target.value as Category)
+                    }
+                    className="rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#C5FF00]"
+                  >
+                    {CATEGORIES.filter((c) => c !== "All").map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    value={evtDate}
+                    onChange={(e) => setEvtDate(e.target.value)}
+                    placeholder="Date (e.g., Sat, 20 Dec 2026)"
+                    className="rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#C5FF00]"
+                  />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <input
+                    type="text"
+                    required
+                    value={evtVenue}
+                    onChange={(e) => setEvtVenue(e.target.value)}
+                    placeholder="Venue"
+                    className="rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#C5FF00]"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={evtCity}
+                    onChange={(e) => setEvtCity(e.target.value)}
+                    placeholder="City"
+                    className="rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#C5FF00]"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={evtOriginalPrice}
+                    onChange={(e) =>
+                      setEvtOriginalPrice(Number(e.target.value))
+                    }
+                    placeholder="Original price (₹)"
+                    className="rounded-xl border border-white/15 bg-black px-3.5 py-2.5 text-xs text-white outline-none focus:border-[#C5FF00]"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-[#C5FF00] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-black hover:brightness-110"
+                  >
+                    Publish Event
+                  </button>
+                </div>
+              </form>
+
+              {/* Manage Published Events */}
+              {events.length > 0 && (
+                <div className="rounded-3xl border border-white/10 bg-zinc-950 p-6 space-y-3">
+                  <h2 className="text-lg font-black text-white">
+                    Manage Published Events
+                  </h2>
+                  <div className="space-y-2">
+                    {events.map((ev) => (
+                      <div
+                        key={ev.id}
+                        className="flex items-center justify-between rounded-2xl border border-white/10 bg-black px-4 py-3 text-xs"
+                      >
+                        <div>
+                          <span className="font-bold text-white">
+                            {ev.title}
+                          </span>{" "}
+                          <span className="text-zinc-500">
+                            • {ev.date} • {ev.venue}, {ev.city}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleOwnerDeleteEvent(ev.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-[11px] font-bold text-red-400 hover:bg-red-500/20"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Ticket Verification Queue */}
+              <div className="rounded-3xl border border-white/10 bg-zinc-950 p-6 space-y-4">
+                <h2 className="text-xl font-black text-white">
+                  Ticket Verification Queue
+                </h2>
+
+                {listings.length === 0 ? (
+                  <p className="text-xs text-zinc-500">
+                    No listings waiting for verification.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {listings.map((item) => {
+                      const ev = events.find((e) => e.id === item.eventId);
+                      return (
+                        <div
+                          key={item.id}
+                          className="rounded-2xl border border-white/10 bg-black p-4 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                        >
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-sm text-white">
+                                {ev?.title || "Event"} — {item.tier} (
+                                {item.quantity} left)
+                              </span>
+                              <span
+                                className={`rounded px-2 py-0.5 text-[10px] font-black ${
+                                  item.verificationStatus === "VERIFIED"
+                                    ? "bg-[#C5FF00]/15 text-[#C5FF00]"
+                                    : item.verificationStatus === "REJECTED"
+                                    ? "bg-red-500/15 text-red-400"
+                                    : "bg-amber-500/15 text-amber-400"
+                                }`}
+                              >
+                                {item.verificationStatus}
+                              </span>
+                              {item.reported && (
+                                <span className="rounded bg-red-500/20 px-2 py-0.5 text-[10px] font-black text-red-400">
+                                  FLAGGED: {item.reportReason}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-zinc-400">
+                              Seller: {item.sellerName} • Proof:{" "}
+                              <span className="text-white underline">
+                                {item.proofFileName}
+                              </span>{" "}
+                              • Ask: ₹{item.askingPrice.toLocaleString("en-IN")}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleAdminVerify(item.id, "VERIFIED")
+                              }
+                              className="rounded-xl bg-[#C5FF00] px-4 py-2 text-xs font-black text-black hover:brightness-110"
+                            >
+                              Approve Proof
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleAdminVerify(item.id, "REJECTED")
+                              }
+                              className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2 text-xs font-bold text-red-400 hover:bg-red-500/20"
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </main>
       )}
 
@@ -1839,7 +2049,7 @@ export default function TixoraMarketplace() {
           <div className="relative w-full max-w-lg rounded-3xl border border-white/15 bg-zinc-950 p-6 sm:p-8 shadow-2xl">
             <button
               type="button"
-              onClick={() => setCheckoutListing(null)}
+              onClick={() => setCheckoutListingId(null)}
               className="absolute top-5 right-5 rounded-full bg-zinc-900 p-2 text-zinc-400 hover:text-white"
             >
               <X className="h-4 w-4" />
@@ -1859,7 +2069,7 @@ export default function TixoraMarketplace() {
                 <button
                   type="button"
                   onClick={() => {
-                    setCheckoutListing(null);
+                    setCheckoutListingId(null);
                     setActiveTab("account");
                   }}
                   className="w-full rounded-xl bg-[#C5FF00] py-3.5 text-xs font-black uppercase tracking-wider text-black"
@@ -1876,6 +2086,9 @@ export default function TixoraMarketplace() {
                   <h3 className="text-xl font-black text-white mt-1">
                     {checkoutListing.tier}
                   </h3>
+                  <p className="text-xs text-zinc-400">
+                    {checkoutListing.quantity} passes available
+                  </p>
                 </div>
 
                 <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-black p-4">
@@ -1906,7 +2119,11 @@ export default function TixoraMarketplace() {
                 </div>
 
                 {(() => {
-                  const sub = checkoutListing.askingPrice * checkoutQty;
+                  const safeQty = Math.min(
+                    Math.max(1, checkoutQty),
+                    checkoutListing.quantity
+                  );
+                  const sub = checkoutListing.askingPrice * safeQty;
                   const fee = Math.round(sub * 0.08);
                   const gst = Math.round(fee * 0.18);
                   const total = sub + fee + gst;
@@ -1915,7 +2132,7 @@ export default function TixoraMarketplace() {
                     <div className="rounded-2xl border border-white/10 bg-black p-4 space-y-2 text-xs">
                       <div className="flex justify-between text-zinc-400">
                         <span>
-                          Tickets ({checkoutQty} × ₹
+                          Tickets ({safeQty} × ₹
                           {checkoutListing.askingPrice.toLocaleString("en-IN")})
                         </span>
                         <span>₹{sub.toLocaleString("en-IN")}</span>
@@ -1988,7 +2205,7 @@ export default function TixoraMarketplace() {
           >
             <button
               type="button"
-              onClick={() => setReportTarget(null)}
+              onClick={() => setReportTargetId(null)}
               className="absolute top-4 right-4 text-zinc-400 hover:text-white"
             >
               <X className="h-4 w-4" />
@@ -2042,7 +2259,7 @@ export default function TixoraMarketplace() {
               onClick={() => setActiveTab("admin")}
               className="hover:text-[#C5FF00]"
             >
-              Verification Audit
+              Admin Console
             </button>
           </div>
         </div>
