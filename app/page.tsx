@@ -1,39 +1,28 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   Search,
   Ticket,
   ShieldCheck,
   ArrowUpRight,
-  SlidersHorizontal,
   MapPin,
   Calendar,
   Clock,
   CheckCircle2,
-  AlertTriangle,
-  Sparkles,
   Plus,
   Upload,
-  Wallet,
-  User,
   Bell,
   Heart,
   Lock,
   CreditCard,
   Smartphone,
-  ShieldAlert,
   X,
-  Check,
   ChevronRight,
-  Award,
-  TrendingUp,
-  Users,
-  FileCheck,
   Flag,
   LogOut,
-  Eye,
-  Building2,
+  UserPlus,
+  LogIn,
 } from "lucide-react";
 
 // ==========================================
@@ -49,9 +38,27 @@ type Category =
 
 type VerificationStatus = "VERIFIED" | "PENDING_VERIFICATION" | "REJECTED";
 
+interface UserAccountRecord {
+  id: string;
+  fullName: string;
+  email: string;
+  password: string;
+  city: string;
+  handle: string;
+  role: "user" | "admin";
+  kycVerified: boolean;
+  upiId: string;
+  eligibleBalance: number;
+  withdrawnTotal: number;
+  savedEventIds: string[];
+  orders: OrderRecord[];
+  notifications: AppNotification[];
+}
+
 interface TicketListing {
   id: string;
   eventId: string;
+  sellerId: string;
   sellerName: string;
   sellerHandle: string;
   sellerVerified: boolean;
@@ -81,7 +88,6 @@ interface EventItem {
   city: string;
   originalPrice: number;
   posterGradient: string;
-  posterAccent: string;
   badgeText: string;
   description: string;
 }
@@ -106,7 +112,7 @@ interface AppNotification {
 }
 
 // ==========================================
-// 2. INITIAL REALISTIC DATA
+// 2. INITIAL EVENTS & LISTINGS (NO MOCK USER)
 // ==========================================
 const INITIAL_EVENTS: EventItem[] = [
   {
@@ -121,7 +127,6 @@ const INITIAL_EVENTS: EventItem[] = [
     city: "Bengaluru",
     originalPrice: 6500,
     posterGradient: "from-zinc-900 via-neutral-900 to-black",
-    posterAccent: "#C5FF00",
     badgeText: "SOLD OUT IN 4 MINS",
     description:
       "Immersive visual and melodic techno odyssey featuring custom monolith stage architecture and spatial sound design.",
@@ -138,7 +143,6 @@ const INITIAL_EVENTS: EventItem[] = [
     city: "Mumbai",
     originalPrice: 5500,
     posterGradient: "from-emerald-950/60 via-zinc-900 to-black",
-    posterAccent: "#C5FF00",
     badgeText: "HIGH DEMAND",
     description:
       "USB live set experience with multi-deck improvisation, raw vocal stems, and 360-degree crowd intimacy.",
@@ -155,7 +159,6 @@ const INITIAL_EVENTS: EventItem[] = [
     city: "Goa",
     originalPrice: 9000,
     posterGradient: "from-lime-950/50 via-zinc-900 to-black",
-    posterAccent: "#C5FF00",
     badgeText: "3-DAY FESTIVAL PASS",
     description:
       "Asia's flagship electronic music gathering on the cliffs of Vagator with 4 main arenas and sunset sessions.",
@@ -172,7 +175,6 @@ const INITIAL_EVENTS: EventItem[] = [
     city: "Bengaluru",
     originalPrice: 4800,
     posterGradient: "from-red-950/40 via-zinc-900 to-black",
-    posterAccent: "#C5FF00",
     badgeText: "SOLD OUT",
     description:
       "Prime lower-tier hospitality and stand seating under floodlights at Bengaluru's iconic cricket fortress.",
@@ -189,7 +191,6 @@ const INITIAL_EVENTS: EventItem[] = [
     city: "Bengaluru",
     originalPrice: 3500,
     posterGradient: "from-neutral-800/60 via-zinc-950 to-black",
-    posterAccent: "#C5FF00",
     badgeText: "GUESTLIST CLOSED",
     description:
       "Sweaty, no-cameras-on-the-floor warehouse session broadcasted globally from East Bengaluru.",
@@ -206,7 +207,6 @@ const INITIAL_EVENTS: EventItem[] = [
     city: "Delhi NCR",
     originalPrice: 2500,
     posterGradient: "from-amber-950/40 via-zinc-900 to-black",
-    posterAccent: "#C5FF00",
     badgeText: "FINAL SHOW",
     description:
       "An intimate evening of storytelling, poetry, and signature observational comedy in New Delhi.",
@@ -217,6 +217,7 @@ const INITIAL_LISTINGS: TicketListing[] = [
   {
     id: "lst-101",
     eventId: "evt-1",
+    sellerId: "seed-seller-1",
     sellerName: "Aarav Mehta",
     sellerHandle: "@aarav.blr",
     sellerVerified: true,
@@ -234,6 +235,7 @@ const INITIAL_LISTINGS: TicketListing[] = [
   {
     id: "lst-102",
     eventId: "evt-1",
+    sellerId: "seed-seller-2",
     sellerName: "Riya Kapoor",
     sellerHandle: "@riyak",
     sellerVerified: true,
@@ -251,6 +253,7 @@ const INITIAL_LISTINGS: TicketListing[] = [
   {
     id: "lst-103",
     eventId: "evt-2",
+    sellerId: "seed-seller-3",
     sellerName: "Kabir Malhotra",
     sellerHandle: "@kabirm",
     sellerVerified: true,
@@ -268,6 +271,7 @@ const INITIAL_LISTINGS: TicketListing[] = [
   {
     id: "lst-104",
     eventId: "evt-3",
+    sellerId: "seed-seller-4",
     sellerName: "Devansh Nair",
     sellerHandle: "@dev_goa",
     sellerVerified: true,
@@ -285,6 +289,7 @@ const INITIAL_LISTINGS: TicketListing[] = [
   {
     id: "lst-105",
     eventId: "evt-4",
+    sellerId: "seed-seller-5",
     sellerName: "Siddharth Rao",
     sellerHandle: "@sidrao",
     sellerVerified: true,
@@ -302,6 +307,7 @@ const INITIAL_LISTINGS: TicketListing[] = [
   {
     id: "lst-106",
     eventId: "evt-5",
+    sellerId: "seed-seller-6",
     sellerName: "Ananya Verma",
     sellerHandle: "@ananya_v",
     sellerVerified: false,
@@ -319,6 +325,7 @@ const INITIAL_LISTINGS: TicketListing[] = [
   {
     id: "lst-107",
     eventId: "evt-6",
+    sellerId: "seed-seller-7",
     sellerName: "Rohan Sharma",
     sellerHandle: "@rohan_del",
     sellerVerified: true,
@@ -354,60 +361,37 @@ type ActiveTab =
   | "trust"
   | "admin";
 
+const USERS_DB_KEY = "tixora_users_db_v1";
+const SESSION_KEY = "tixora_active_session_id_v1";
+
+function buildHandleFromEmail(email: string): string {
+  const prefix = email
+    .split("@")[0]
+    .replace(/[^a-zA-Z0-9._]/g, "")
+    .toLowerCase();
+  return `@${prefix || "member"}`;
+}
+
 export default function TixoraMarketplace() {
-  // Navigation & Auth State
+  // User Database & Active Session State (Never pre-logged in)
+  const [usersDb, setUsersDb] = useState<UserAccountRecord[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState<boolean>(false);
+
+  // Auth Form State (Login & Sign Up)
+  const [authViewMode, setAuthViewMode] = useState<"login" | "signup">("login");
+  const [authName, setAuthName] = useState<string>("");
+  const [authEmail, setAuthEmail] = useState<string>("");
+  const [authPassword, setAuthPassword] = useState<string>("");
+  const [authCity, setAuthCity] = useState<string>("Bengaluru");
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  // Navigation & Listings State
   const [activeTab, setActiveTab] = useState<ActiveTab>("home");
   const [selectedEventId, setSelectedEventId] = useState<string>("evt-1");
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(true);
-  const [userRole, setUserRole] = useState<"user" | "admin">("user");
-  const [userName, setUserName] = useState<string>("Arjun K.");
-  const [sellerKycVerified, setSellerKycVerified] = useState<boolean>(true);
-  const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
-  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
-
-  // Core Marketplace Data State
   const [events] = useState<EventItem[]>(INITIAL_EVENTS);
   const [listings, setListings] = useState<TicketListing[]>(INITIAL_LISTINGS);
-  const [savedEventIds, setSavedEventIds] = useState<string[]>([
-    "evt-1",
-    "evt-4",
-  ]);
-  const [orders, setOrders] = useState<OrderRecord[]>([
-    {
-      id: "TXR-90412",
-      eventTitle: "AFTERLIFE: ODYSSEY INDIA",
-      tier: "General Admission Phase 1",
-      quantity: 2,
-      totalPaid: 7998,
-      date: "10 Dec 2026",
-      status: "TRANSFERRED",
-      sellerName: "Riya Kapoor",
-    },
-  ]);
-
-  // Withdraw & Earnings State
-  const [eligibleBalance, setEligibleBalance] = useState<number>(11498);
-  const [withdrawnTotal, setWithdrawnTotal] = useState<number>(8500);
-  const [upiId, setUpiId] = useState<string>("arjun.k@okicici");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  // Notifications
-  const [notifications, setNotifications] = useState<AppNotification[]>([
-    {
-      id: "n1",
-      title: "Escrow Payout Cleared",
-      message: "₹11,498 is now eligible for instant UPI withdrawal.",
-      time: "18m ago",
-      unread: true,
-    },
-    {
-      id: "n2",
-      title: "Ticket Verification Passed",
-      message: "Your VIP Deck listing for Afterlife is now Verified.",
-      time: "2h ago",
-      unread: false,
-    },
-  ]);
 
   // Search & Explore Filter State
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -444,9 +428,156 @@ export default function TixoraMarketplace() {
     "Suspected duplicate barcode / unverified screenshot"
   );
 
+  // Load persisted users DB and session on mount (no auto-login fallback)
+  useEffect(() => {
+    try {
+      const rawDb = window.localStorage.getItem(USERS_DB_KEY);
+      if (rawDb) {
+        const parsed = JSON.parse(rawDb) as UserAccountRecord[];
+        if (Array.isArray(parsed)) {
+          setUsersDb(parsed);
+        }
+      }
+      const savedSessionId = window.localStorage.getItem(SESSION_KEY);
+      if (savedSessionId) {
+        setCurrentUserId(savedSessionId);
+      }
+    } catch {
+      // Ignore storage read errors
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  // Sync user database to localStorage
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(USERS_DB_KEY, JSON.stringify(usersDb));
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [usersDb, hydrated]);
+
+  // Derived active user strictly from authenticated user record
+  const activeUser: UserAccountRecord | null = useMemo(() => {
+    if (!currentUserId) return null;
+    return usersDb.find((u) => u.id === currentUserId) || null;
+  }, [currentUserId, usersDb]);
+
+  const isAuthenticated = Boolean(activeUser);
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  const updateActiveUserRecord = (
+    updater: (user: UserAccountRecord) => UserAccountRecord
+  ) => {
+    if (!currentUserId) return;
+    setUsersDb((prev) =>
+      prev.map((u) => (u.id === currentUserId ? updater(u) : u))
+    );
+  };
+
+  // Sign Up Handler (Creates a brand-new user record in DB & starts session)
+  const handleSignUp = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+
+    const trimmedEmail = authEmail.trim().toLowerCase();
+    const trimmedName = authName.trim();
+
+    if (!trimmedName || !trimmedEmail || !authPassword.trim()) {
+      setAuthError("Please fill in your name, email, and password.");
+      return;
+    }
+
+    const exists = usersDb.some((u) => u.email === trimmedEmail);
+    if (exists) {
+      setAuthError("An account with this email already exists. Please sign in.");
+      return;
+    }
+
+    const newUser: UserAccountRecord = {
+      id: `usr-${Date.now().toString(36)}`,
+      fullName: trimmedName,
+      email: trimmedEmail,
+      password: authPassword,
+      city: authCity,
+      handle: buildHandleFromEmail(trimmedEmail),
+      role: trimmedEmail.startsWith("admin@") ? "admin" : "user",
+      kycVerified: false,
+      upiId: "",
+      eligibleBalance: 0,
+      withdrawnTotal: 0,
+      savedEventIds: [],
+      orders: [],
+      notifications: [
+        {
+          id: `notif-${Date.now()}`,
+          title: "Welcome to TIXORA",
+          message:
+            "Your account is active. Complete KYC in Seller Studio before listing passes.",
+          time: "Just now",
+          unread: true,
+        },
+      ],
+    };
+
+    setUsersDb((prev) => [...prev, newUser]);
+    setCurrentUserId(newUser.id);
+    window.localStorage.setItem(SESSION_KEY, newUser.id);
+    setAuthName("");
+    setAuthEmail("");
+    setAuthPassword("");
+    setActiveTab("home");
+    showToast(`Account created for ${newUser.fullName}`);
+  };
+
+  // Login Handler (Authenticates strictly against user database record)
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+
+    const trimmedEmail = authEmail.trim().toLowerCase();
+    if (!trimmedEmail || !authPassword.trim()) {
+      setAuthError("Please enter your email and password.");
+      return;
+    }
+
+    const matchedUser = usersDb.find(
+      (u) => u.email === trimmedEmail && u.password === authPassword
+    );
+
+    if (!matchedUser) {
+      setAuthError(
+        "Invalid credentials or no account found for this email. Create an account to continue."
+      );
+      return;
+    }
+
+    setCurrentUserId(matchedUser.id);
+    window.localStorage.setItem(SESSION_KEY, matchedUser.id);
+    setAuthEmail("");
+    setAuthPassword("");
+    setActiveTab("home");
+    showToast(`Welcome back, ${matchedUser.fullName}`);
+  };
+
+  // Logout Handler (Clears active session completely)
+  const handleLogout = () => {
+    setCurrentUserId(null);
+    setCheckoutListing(null);
+    setReportTarget(null);
+    setActiveTab("home");
+    try {
+      window.localStorage.removeItem(SESSION_KEY);
+    } catch {
+      // Ignore storage error
+    }
+    showToast("You have been logged out.");
   };
 
   // Filtered Events for Explore & Search
@@ -512,21 +643,23 @@ export default function TixoraMarketplace() {
   };
 
   const toggleSaveEvent = (eventId: string) => {
-    setSavedEventIds((prev) =>
-      prev.includes(eventId)
-        ? prev.filter((id) => id !== eventId)
-        : [...prev, eventId]
-    );
+    if (!activeUser) return;
+    const alreadySaved = activeUser.savedEventIds.includes(eventId);
+    updateActiveUserRecord((u) => ({
+      ...u,
+      savedEventIds: alreadySaved
+        ? u.savedEventIds.filter((id) => id !== eventId)
+        : [...u.savedEventIds, eventId],
+    }));
     showToast(
-      savedEventIds.includes(eventId)
-        ? "Removed from Saved Events"
-        : "Saved to your watchlist"
+      alreadySaved ? "Removed from Saved Events" : "Saved to your watchlist"
     );
   };
 
-  // Seller Submits New Ticket Listing (Starts PENDING_VERIFICATION — never auto-verified)
+  // Seller Submits New Ticket Listing (Starts PENDING_VERIFICATION)
   const handleCreateListing = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!activeUser) return;
     if (!newTier.trim() || !newProofName.trim()) {
       showToast("Please upload ownership proof and enter ticket tier.");
       return;
@@ -535,11 +668,12 @@ export default function TixoraMarketplace() {
     const created: TicketListing = {
       id: `lst-${Date.now().toString().slice(-4)}`,
       eventId: newEventId,
-      sellerName: userName,
-      sellerHandle: "@arjun.k",
-      sellerVerified: sellerKycVerified,
-      sellerRating: 4.9,
-      sellerSales: 4,
+      sellerId: activeUser.id,
+      sellerName: activeUser.fullName,
+      sellerHandle: activeUser.handle,
+      sellerVerified: activeUser.kycVerified,
+      sellerRating: 5.0,
+      sellerSales: activeUser.orders.length,
       tier: newTier.trim(),
       section: newSection.trim() || "Standard Allocation",
       quantity: newQuantity,
@@ -559,7 +693,6 @@ export default function TixoraMarketplace() {
     );
   };
 
-  // Start Checkout Flow
   const startCheckout = (listing: TicketListing) => {
     if (listing.verificationStatus !== "VERIFIED") {
       showToast(
@@ -573,9 +706,8 @@ export default function TixoraMarketplace() {
     setPaymentProcessing(false);
   };
 
-  // Confirm Payment -> Only marks ticket purchased AFTER payment confirmation
   const handleConfirmPayment = () => {
-    if (!checkoutListing) return;
+    if (!checkoutListing || !activeUser) return;
     setPaymentProcessing(true);
 
     setTimeout(() => {
@@ -592,12 +724,30 @@ export default function TixoraMarketplace() {
         tier: checkoutListing.tier,
         quantity: checkoutQty,
         totalPaid,
-        date: "13 Dec 2026",
+        date: new Date().toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }),
         status: "CONFIRMED_ESCROW",
         sellerName: checkoutListing.sellerName,
       };
 
-      setOrders((prev) => [order, ...prev]);
+      updateActiveUserRecord((u) => ({
+        ...u,
+        orders: [order, ...u.orders],
+        notifications: [
+          {
+            id: `notif-${Date.now()}`,
+            title: "Payment Confirmed — Escrow Locked",
+            message: `Order ${order.id} for ${order.eventTitle} is confirmed. Transfer initiated.`,
+            time: "Just now",
+            unread: true,
+          },
+          ...u.notifications,
+        ],
+      }));
+
       setListings((prev) =>
         prev.map((item) =>
           item.id === checkoutListing.id
@@ -605,16 +755,6 @@ export default function TixoraMarketplace() {
             : item
         )
       );
-      setNotifications((prev) => [
-        {
-          id: `notif-${Date.now()}`,
-          title: "Payment Confirmed — Escrow Locked",
-          message: `Order ${order.id} for ${order.eventTitle} is confirmed. Transfer initiated.`,
-          time: "Just now",
-          unread: true,
-        },
-        ...prev,
-      ]);
 
       setPaymentProcessing(false);
       setConfirmedOrder(order);
@@ -622,7 +762,6 @@ export default function TixoraMarketplace() {
     }, 900);
   };
 
-  // Admin Actions
   const handleAdminVerify = (
     listingId: string,
     decision: "VERIFIED" | "REJECTED"
@@ -656,14 +795,253 @@ export default function TixoraMarketplace() {
   };
 
   const handleWithdrawEarnings = () => {
-    if (eligibleBalance <= 0) return;
-    const amount = eligibleBalance;
-    setWithdrawnTotal((prev) => prev + amount);
-    setEligibleBalance(0);
-    showToast(`₹${amount.toLocaleString("en-IN")} sent via IMPS/UPI to ${upiId}`);
+    if (!activeUser || activeUser.eligibleBalance <= 0) return;
+    const targetUpi = activeUser.upiId.trim();
+    if (!targetUpi) {
+      showToast("Enter a valid UPI ID before withdrawing.");
+      return;
+    }
+    const amount = activeUser.eligibleBalance;
+    updateActiveUserRecord((u) => ({
+      ...u,
+      withdrawnTotal: u.withdrawnTotal + amount,
+      eligibleBalance: 0,
+    }));
+    showToast(
+      `₹${amount.toLocaleString("en-IN")} sent via IMPS/UPI to ${targetUpi}`
+    );
   };
 
-  const unreadCount = notifications.filter((n) => n.unread).length;
+  if (!hydrated) {
+    return (
+      <div className="min-h-screen bg-[#080808] text-white flex items-center justify-center text-xs uppercase tracking-widest text-zinc-400">
+        Loading TIXORA...
+      </div>
+    );
+  }
+
+  // ==========================================
+  // UNAUTHENTICATED GATE: LOGIN / SIGN UP VIEW
+  // ==========================================
+  if (!isAuthenticated || !activeUser) {
+    return (
+      <div className="min-h-screen bg-[#080808] text-white font-sans selection:bg-[#C5FF00] selection:text-black flex flex-col justify-between">
+        {toastMessage && (
+          <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-2xl border border-[#C5FF00]/40 bg-zinc-950/95 px-5 py-3.5 text-xs sm:text-sm font-semibold text-white">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#C5FF00]" />
+            <span>{toastMessage}</span>
+          </div>
+        )}
+
+        <header className="border-b border-white/10 bg-[#080808]/90">
+          <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 py-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#C5FF00] text-black font-black text-lg tracking-tighter">
+                TX
+              </div>
+              <div>
+                <span className="text-xl font-black tracking-[0.18em] text-white">
+                  TIXORA
+                </span>
+                <span className="hidden sm:inline-block ml-3 text-[11px] uppercase tracking-widest text-zinc-500">
+                  Missed the drop? Get back in.
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-zinc-950 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthViewMode("login");
+                  setAuthError(null);
+                }}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  authViewMode === "login"
+                    ? "bg-[#C5FF00] text-black"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Log In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthViewMode("signup");
+                  setAuthError(null);
+                }}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                  authViewMode === "signup"
+                    ? "bg-[#C5FF00] text-black"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Sign Up
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl px-4 sm:px-6 py-12 grid gap-10 lg:grid-cols-12 items-center">
+          <div className="lg:col-span-7 space-y-5">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#C5FF00]/30 bg-[#C5FF00]/10 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-[#C5FF00]">
+              <ShieldCheck className="h-4 w-4" />
+              <span>Account Required • Private Session Isolation</span>
+            </div>
+
+            <h1 className="text-4xl sm:text-6xl font-black tracking-tighter leading-[0.96] text-white">
+              THE SHOW ISN&apos;T{" "}
+              <span className="text-[#C5FF00] italic">OVER.</span>
+            </h1>
+
+            <p className="text-sm sm:text-lg text-zinc-400 max-w-xl leading-relaxed">
+              Sign in or create your TIXORA account to access verified resale
+              passes, list tickets for verification, manage escrow orders, and
+              keep your account data strictly separate.
+            </p>
+          </div>
+
+          <div className="lg:col-span-5">
+            <div className="rounded-3xl border border-white/15 bg-zinc-950 p-6 sm:p-8 shadow-2xl space-y-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-2xl font-black text-white">
+                    {authViewMode === "login"
+                      ? "Sign In to TIXORA"
+                      : "Create Your Account"}
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    {authViewMode === "login"
+                      ? "Authenticate with your registered account credentials."
+                      : "Register a new account with isolated session data."}
+                  </p>
+                </div>
+                {authViewMode === "login" ? (
+                  <LogIn className="h-5 w-5 text-[#C5FF00]" />
+                ) : (
+                  <UserPlus className="h-5 w-5 text-[#C5FF00]" />
+                )}
+              </div>
+
+              {authError && (
+                <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs font-semibold text-red-300">
+                  {authError}
+                </div>
+              )}
+
+              <form
+                onSubmit={
+                  authViewMode === "login" ? handleLogin : handleSignUp
+                }
+                className="space-y-4"
+              >
+                {authViewMode === "signup" && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+                        Full Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={authName}
+                        onChange={(e) => setAuthName(e.target.value)}
+                        placeholder="Enter your full name"
+                        className="w-full rounded-xl border border-white/15 bg-black px-4 py-3 text-sm text-white outline-none focus:border-[#C5FF00]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+                        City
+                      </label>
+                      <select
+                        value={authCity}
+                        onChange={(e) => setAuthCity(e.target.value)}
+                        className="w-full rounded-xl border border-white/15 bg-black px-4 py-3 text-sm text-white outline-none focus:border-[#C5FF00]"
+                      >
+                        <option value="Bengaluru">Bengaluru</option>
+                        <option value="Mumbai">Mumbai</option>
+                        <option value="Goa">Goa</option>
+                        <option value="Delhi NCR">Delhi NCR</option>
+                      </select>
+                    </div>
+                  </>
+                )}
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+                    Email Address
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full rounded-xl border border-white/15 bg-black px-4 py-3 text-sm text-white outline-none focus:border-[#C5FF00]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
+                    Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                    placeholder="Enter password"
+                    className="w-full rounded-xl border border-white/15 bg-black px-4 py-3 text-sm text-white outline-none focus:border-[#C5FF00]"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-[#C5FF00] py-3.5 text-xs font-black uppercase tracking-wider text-black hover:brightness-110 transition-all"
+                >
+                  {authViewMode === "login" ? "Log In" : "Create Account"}
+                </button>
+              </form>
+
+              <div className="pt-2 border-t border-white/10 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthViewMode((m) =>
+                      m === "login" ? "signup" : "login"
+                    );
+                    setAuthError(null);
+                  }}
+                  className="text-xs text-zinc-400 hover:text-[#C5FF00] transition-colors"
+                >
+                  {authViewMode === "login"
+                    ? "New to TIXORA? Create an account"
+                    : "Already registered? Log in instead"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <footer className="border-t border-white/10 bg-black py-6 px-4 sm:px-6 text-center text-xs text-zinc-500">
+          TIXORA — Missed the drop? Get back in.
+        </footer>
+      </div>
+    );
+  }
+
+  // ==========================================
+  // AUTHENTICATED APPLICATION SHELL
+  // ==========================================
+  const unreadCount = activeUser.notifications.filter((n) => n.unread).length;
+  const userInitials = activeUser.fullName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
 
   return (
     <div className="min-h-screen bg-[#080808] text-white font-sans selection:bg-[#C5FF00] selection:text-black">
@@ -678,7 +1056,6 @@ export default function TixoraMarketplace() {
       {/* TOP NAVIGATION BAR */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#080808]/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 py-4">
-          {/* Brand Logo */}
           <button
             type="button"
             onClick={() => setActiveTab("home")}
@@ -705,7 +1082,9 @@ export default function TixoraMarketplace() {
               { id: "sell", label: "Sell Tickets" },
               { id: "trust", label: "Trust & Safety" },
               { id: "account", label: "Account" },
-              { id: "admin", label: "Admin Console" },
+              ...(activeUser.role === "admin"
+                ? [{ id: "admin", label: "Admin Console" }]
+                : []),
             ].map((nav) => (
               <button
                 key={nav.id}
@@ -722,14 +1101,18 @@ export default function TixoraMarketplace() {
             ))}
           </nav>
 
-          {/* Right Controls: Notifications & Profile */}
-          <div className="flex items-center gap-2.5">
+          {/* Right Controls: Notifications, Authenticated Profile & Logout */}
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => {
-                setNotifications((prev) =>
-                  prev.map((n) => ({ ...n, unread: false }))
-                );
+                updateActiveUserRecord((u) => ({
+                  ...u,
+                  notifications: u.notifications.map((n) => ({
+                    ...n,
+                    unread: false,
+                  })),
+                }));
                 setActiveTab("account");
               }}
               className="relative rounded-xl border border-white/10 bg-zinc-900/70 p-2.5 text-zinc-300 hover:border-[#C5FF00]/50 hover:text-white transition-colors"
@@ -743,24 +1126,24 @@ export default function TixoraMarketplace() {
               )}
             </button>
 
-            {isLoggedIn ? (
-              <button
-                type="button"
-                onClick={() => setActiveTab("account")}
-                className="flex items-center gap-2 rounded-xl border border-white/10 bg-zinc-900/80 px-3.5 py-2 text-xs font-bold text-white hover:border-[#C5FF00]/50 transition-all"
-              >
-                <span className="h-2 w-2 rounded-full bg-[#C5FF00]" />
-                <span>{userName}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAuthModalOpen(true)}
-                className="rounded-xl bg-[#C5FF00] px-4 py-2 text-xs font-black text-black hover:brightness-110 transition-all"
-              >
-                Sign In
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setActiveTab("account")}
+              className="flex items-center gap-2 rounded-xl border border-white/10 bg-zinc-900/80 px-3.5 py-2 text-xs font-bold text-white hover:border-[#C5FF00]/50 transition-all"
+            >
+              <span className="h-2 w-2 rounded-full bg-[#C5FF00]" />
+              <span>{activeUser.fullName}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-zinc-950 px-3 py-2 text-xs font-bold text-zinc-400 hover:border-red-500/40 hover:text-red-400 transition-all"
+              title="Log Out"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
           </div>
         </div>
 
@@ -772,7 +1155,9 @@ export default function TixoraMarketplace() {
             { id: "sell", label: "Sell" },
             { id: "trust", label: "Safety" },
             { id: "account", label: "Account" },
-            { id: "admin", label: "Admin" },
+            ...(activeUser.role === "admin"
+              ? [{ id: "admin", label: "Admin" }]
+              : []),
           ].map((nav) => (
             <button
               key={nav.id}
@@ -795,7 +1180,6 @@ export default function TixoraMarketplace() {
       ========================================== */}
       {activeTab === "home" && (
         <main>
-          {/* Editorial Hero Section */}
           <section className="relative overflow-hidden border-b border-white/10">
             <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 h-[420px] w-[720px] rounded-full bg-[#C5FF00]/10 blur-[140px]" />
 
@@ -818,7 +1202,6 @@ export default function TixoraMarketplace() {
                   and backed by TIXORA Buyer Escrow.
                 </p>
 
-                {/* Large Event Search Bar */}
                 <div className="pt-2 max-w-2xl">
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-2xl border border-white/15 bg-zinc-950 p-2 shadow-2xl focus-within:border-[#C5FF00]">
                     <div className="flex items-center flex-1 px-3 py-2">
@@ -844,7 +1227,6 @@ export default function TixoraMarketplace() {
                   </div>
                 </div>
 
-                {/* Primary Hero CTAs */}
                 <div className="flex flex-wrap items-center gap-4 pt-2">
                   <button
                     type="button"
@@ -868,7 +1250,6 @@ export default function TixoraMarketplace() {
             </div>
           </section>
 
-          {/* Featured Sold-Out Events */}
           <section className="mx-auto max-w-7xl px-4 sm:px-6 py-16 space-y-8">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
@@ -913,7 +1294,6 @@ export default function TixoraMarketplace() {
                     onClick={() => openEventDetails(ev.id)}
                     className="group cursor-pointer rounded-3xl border border-white/10 bg-zinc-950 overflow-hidden hover:border-[#C5FF00]/60 transition-all duration-300 flex flex-col justify-between"
                   >
-                    {/* Editorial Event Poster Header */}
                     <div
                       className={`relative h-64 bg-gradient-to-br ${ev.posterGradient} p-6 flex flex-col justify-between border-b border-white/10 overflow-hidden`}
                     >
@@ -940,7 +1320,6 @@ export default function TixoraMarketplace() {
                       </div>
                     </div>
 
-                    {/* Poster Footer Metadata */}
                     <div className="p-6 space-y-4">
                       <div className="flex items-center justify-between text-xs text-zinc-400">
                         <span className="flex items-center gap-1.5">
@@ -999,7 +1378,6 @@ export default function TixoraMarketplace() {
               </h1>
             </div>
 
-            {/* Search Input */}
             <div className="flex items-center rounded-xl border border-white/15 bg-zinc-950 px-4 py-2.5 w-full md:w-80 focus-within:border-[#C5FF00]">
               <Search className="h-4 w-4 text-zinc-500 mr-2.5" />
               <input
@@ -1012,7 +1390,6 @@ export default function TixoraMarketplace() {
             </div>
           </div>
 
-          {/* Category Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {CATEGORIES.map((cat) => (
               <button
@@ -1030,7 +1407,6 @@ export default function TixoraMarketplace() {
             ))}
           </div>
 
-          {/* Filter Control Bar: City, Date, Price, Verification */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 rounded-2xl border border-white/10 bg-zinc-950 p-4">
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-widest text-zinc-500 mb-1.5">
@@ -1096,7 +1472,6 @@ export default function TixoraMarketplace() {
             </div>
           </div>
 
-          {/* Event Cards Grid */}
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filteredEvents.map((ev) => {
               const evListings = listings.filter((l) => l.eventId === ev.id);
@@ -1119,7 +1494,6 @@ export default function TixoraMarketplace() {
                   className="group rounded-3xl border border-white/10 bg-zinc-950 overflow-hidden hover:border-[#C5FF00]/50 transition-all flex flex-col justify-between"
                 >
                   <div>
-                    {/* Poster Top */}
                     <div
                       onClick={() => openEventDetails(ev.id)}
                       className={`cursor-pointer relative h-52 bg-gradient-to-br ${ev.posterGradient} p-5 flex flex-col justify-between border-b border-white/10`}
@@ -1138,7 +1512,7 @@ export default function TixoraMarketplace() {
                         >
                           <Heart
                             className={`h-4 w-4 ${
-                              savedEventIds.includes(ev.id)
+                              activeUser.savedEventIds.includes(ev.id)
                                 ? "fill-[#C5FF00] text-[#C5FF00]"
                                 : ""
                             }`}
@@ -1156,7 +1530,6 @@ export default function TixoraMarketplace() {
                       </div>
                     </div>
 
-                    {/* Card Details */}
                     <div className="p-5 space-y-3">
                       <div className="flex items-center justify-between text-xs text-zinc-400">
                         <span>{ev.date}</span>
@@ -1167,7 +1540,6 @@ export default function TixoraMarketplace() {
                         {ev.venue}
                       </p>
 
-                      {/* Verification Status Pill */}
                       <div>
                         {isVerifiedEvent ? (
                           <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#C5FF00]/10 border border-[#C5FF00]/30 px-2.5 py-1 text-[11px] font-bold text-[#C5FF00]">
@@ -1184,7 +1556,6 @@ export default function TixoraMarketplace() {
                     </div>
                   </div>
 
-                  {/* Card Pricing Footer */}
                   <div className="px-5 pb-5 pt-3 border-t border-white/10 flex items-center justify-between">
                     <div>
                       <span className="text-[11px] text-zinc-500 line-through block">
@@ -1223,7 +1594,6 @@ export default function TixoraMarketplace() {
             ← Back to Explore Events
           </button>
 
-          {/* Event Hero Banner */}
           <div
             className={`rounded-3xl border border-white/10 bg-gradient-to-br ${activeEvent.posterGradient} p-6 sm:p-10 grid gap-8 md:grid-cols-12 items-end`}
           >
@@ -1272,7 +1642,6 @@ export default function TixoraMarketplace() {
             </div>
           </div>
 
-          {/* Available Ticket Listings */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-2xl font-black tracking-tight">
@@ -1298,7 +1667,6 @@ export default function TixoraMarketplace() {
                       key={item.id}
                       className="rounded-2xl border border-white/10 bg-zinc-950 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6 hover:border-[#C5FF00]/40 transition-all"
                     >
-                      {/* Ticket & Seller Info */}
                       <div className="space-y-2">
                         <div className="flex flex-wrap items-center gap-2.5">
                           <h3 className="text-lg font-black text-white">
@@ -1336,7 +1704,6 @@ export default function TixoraMarketplace() {
                         </div>
                       </div>
 
-                      {/* Price & Action */}
                       <div className="flex flex-wrap items-center justify-between lg:justify-end gap-6 border-t lg:border-t-0 border-white/10 pt-4 lg:pt-0">
                         <div className="text-left lg:text-right">
                           <span className="text-[11px] text-zinc-500 line-through block">
@@ -1402,13 +1769,13 @@ export default function TixoraMarketplace() {
             <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-zinc-950 px-4 py-3">
               <ShieldCheck
                 className={`h-5 w-5 ${
-                  sellerKycVerified ? "text-[#C5FF00]" : "text-amber-400"
+                  activeUser.kycVerified ? "text-[#C5FF00]" : "text-amber-400"
                 }`}
               />
               <div className="text-xs">
                 <p className="font-bold text-white">
                   Seller Identity:{" "}
-                  {sellerKycVerified ? "KYC Verified" : "Unverified"}
+                  {activeUser.kycVerified ? "KYC Verified" : "Unverified"}
                 </p>
                 <p className="text-zinc-500">
                   All new listings require proof audit before going live
@@ -1417,27 +1784,31 @@ export default function TixoraMarketplace() {
             </div>
           </div>
 
-          {/* Seller Earnings & Withdrawal Strip */}
           <div className="grid gap-4 md:grid-cols-3">
             <div className="rounded-3xl border border-[#C5FF00]/30 bg-zinc-950 p-6 space-y-2">
               <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">
                 Eligible to Withdraw
               </span>
               <div className="text-3xl font-black text-[#C5FF00]">
-                ₹{eligibleBalance.toLocaleString("en-IN")}
+                ₹{activeUser.eligibleBalance.toLocaleString("en-IN")}
               </div>
               <div className="pt-2 flex items-center gap-2">
                 <input
                   type="text"
-                  value={upiId}
-                  onChange={(e) => setUpiId(e.target.value)}
+                  value={activeUser.upiId}
+                  onChange={(e) =>
+                    updateActiveUserRecord((u) => ({
+                      ...u,
+                      upiId: e.target.value,
+                    }))
+                  }
                   className="w-full rounded-xl border border-white/10 bg-black px-3 py-2 text-xs text-white outline-none"
-                  placeholder="Enter UPI ID"
+                  placeholder="Enter your UPI ID"
                 />
                 <button
                   type="button"
                   onClick={handleWithdrawEarnings}
-                  disabled={eligibleBalance <= 0}
+                  disabled={activeUser.eligibleBalance <= 0}
                   className="rounded-xl bg-[#C5FF00] px-4 py-2 text-xs font-black text-black disabled:opacity-40 whitespace-nowrap"
                 >
                   Withdraw
@@ -1450,7 +1821,7 @@ export default function TixoraMarketplace() {
                 Completed Payouts
               </span>
               <div className="text-3xl font-black text-white">
-                ₹{withdrawnTotal.toLocaleString("en-IN")}
+                ₹{activeUser.withdrawnTotal.toLocaleString("en-IN")}
               </div>
               <p className="text-xs text-zinc-500">
                 Settled via Instant IMPS / UPI
@@ -1459,19 +1830,18 @@ export default function TixoraMarketplace() {
 
             <div className="rounded-3xl border border-white/10 bg-zinc-950 p-6 space-y-2">
               <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">
-                Active Seller Listings
+                Your Active Listings
               </span>
               <div className="text-3xl font-black text-white">
-                {listings.filter((l) => l.sellerName === userName).length}
+                {listings.filter((l) => l.sellerId === activeUser.id).length}
               </div>
               <p className="text-xs text-zinc-500">
-                0 disputes • 100% transfer score
+                Account: {activeUser.handle}
               </p>
             </div>
           </div>
 
           <div className="grid gap-8 lg:grid-cols-12">
-            {/* Create Ticket Listing Form */}
             <form
               onSubmit={handleCreateListing}
               className="lg:col-span-7 rounded-3xl border border-white/10 bg-zinc-950 p-6 sm:p-8 space-y-5"
@@ -1594,7 +1964,6 @@ export default function TixoraMarketplace() {
                 </div>
               </div>
 
-              {/* Mandatory Proof Upload */}
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
                   Proof of Ticket Ownership (PDF Invoice / App Booking ID)
@@ -1638,52 +2007,55 @@ export default function TixoraMarketplace() {
               </button>
             </form>
 
-            {/* Seller's Current Listings Status */}
             <div className="lg:col-span-5 space-y-4">
               <h2 className="text-xl font-black text-white">
                 Your Listing Queue
               </h2>
-              {listings
-                .filter(
-                  (l) =>
-                    l.sellerName === userName ||
-                    l.verificationStatus === "PENDING_VERIFICATION"
-                )
-                .map((lst) => {
-                  const ev = events.find((e) => e.id === lst.eventId);
-                  return (
-                    <div
-                      key={lst.id}
-                      className="rounded-2xl border border-white/10 bg-zinc-950 p-5 space-y-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-zinc-400">
-                          {ev?.title}
-                        </span>
-                        <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-black ${
-                            lst.verificationStatus === "VERIFIED"
-                              ? "bg-[#C5FF00]/15 text-[#C5FF00]"
-                              : lst.verificationStatus === "REJECTED"
-                              ? "bg-red-500/15 text-red-400"
-                              : "bg-amber-500/15 text-amber-400"
-                          }`}
-                        >
-                          {lst.verificationStatus}
-                        </span>
+              {listings.filter((l) => l.sellerId === activeUser.id).length ===
+              0 ? (
+                <div className="rounded-2xl border border-white/10 bg-zinc-950 p-6 text-xs text-zinc-400">
+                  You haven&apos;t listed any tickets yet under{" "}
+                  {activeUser.fullName}.
+                </div>
+              ) : (
+                listings
+                  .filter((l) => l.sellerId === activeUser.id)
+                  .map((lst) => {
+                    const ev = events.find((e) => e.id === lst.eventId);
+                    return (
+                      <div
+                        key={lst.id}
+                        className="rounded-2xl border border-white/10 bg-zinc-950 p-5 space-y-2"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-zinc-400">
+                            {ev?.title}
+                          </span>
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-black ${
+                              lst.verificationStatus === "VERIFIED"
+                                ? "bg-[#C5FF00]/15 text-[#C5FF00]"
+                                : lst.verificationStatus === "REJECTED"
+                                ? "bg-red-500/15 text-red-400"
+                                : "bg-amber-500/15 text-amber-400"
+                            }`}
+                          >
+                            {lst.verificationStatus}
+                          </span>
+                        </div>
+                        <p className="font-bold text-white text-sm">
+                          {lst.tier} ({lst.quantity}x)
+                        </p>
+                        <div className="flex items-center justify-between text-xs text-zinc-500">
+                          <span>Proof: {lst.proofFileName}</span>
+                          <span className="font-bold text-white">
+                            ₹{lst.askingPrice.toLocaleString("en-IN")}
+                          </span>
+                        </div>
                       </div>
-                      <p className="font-bold text-white text-sm">
-                        {lst.tier} ({lst.quantity}x)
-                      </p>
-                      <div className="flex items-center justify-between text-xs text-zinc-500">
-                        <span>Proof: {lst.proofFileName}</span>
-                        <span className="font-bold text-white">
-                          ₹{lst.askingPrice.toLocaleString("en-IN")}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })
+              )}
             </div>
           </div>
         </main>
@@ -1697,12 +2069,14 @@ export default function TixoraMarketplace() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-3xl border border-white/10 bg-zinc-950 p-6 sm:p-8">
             <div className="flex items-center gap-4">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#C5FF00] text-black font-black text-xl">
-                AK
+                {userInitials || "TX"}
               </div>
               <div>
-                <h1 className="text-2xl font-black text-white">{userName}</h1>
+                <h1 className="text-2xl font-black text-white">
+                  {activeUser.fullName}
+                </h1>
                 <p className="text-xs text-zinc-400">
-                  Bengaluru • Verified Member since 2025
+                  {activeUser.email} • {activeUser.city} • {activeUser.handle}
                 </p>
               </div>
             </div>
@@ -1710,71 +2084,83 @@ export default function TixoraMarketplace() {
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => setAuthModalOpen(true)}
-                className="rounded-xl border border-white/15 px-4 py-2 text-xs font-bold text-zinc-300 hover:text-white"
+                onClick={handleLogout}
+                className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2 text-xs font-bold text-red-400 hover:bg-red-500/20"
               >
-                Switch Account
+                Sign Out
               </button>
             </div>
           </div>
 
           <div className="grid gap-6 md:grid-cols-2">
-            {/* My Purchases */}
             <div className="rounded-3xl border border-white/10 bg-zinc-950 p-6 space-y-4">
               <h2 className="text-lg font-black text-white flex items-center gap-2">
                 <Ticket className="h-5 w-5 text-[#C5FF00]" />
-                <span>My Purchases ({orders.length})</span>
+                <span>My Purchases ({activeUser.orders.length})</span>
               </h2>
-              {orders.map((ord) => (
-                <div
-                  key={ord.id}
-                  className="rounded-2xl border border-white/10 bg-black p-4 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono text-[#C5FF00]">
-                      {ord.id}
-                    </span>
-                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
-                      {ord.status}
-                    </span>
+              {activeUser.orders.length === 0 ? (
+                <p className="text-xs text-zinc-500">
+                  No purchases recorded on this account yet.
+                </p>
+              ) : (
+                activeUser.orders.map((ord) => (
+                  <div
+                    key={ord.id}
+                    className="rounded-2xl border border-white/10 bg-black p-4 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-mono text-[#C5FF00]">
+                        {ord.id}
+                      </span>
+                      <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
+                        {ord.status}
+                      </span>
+                    </div>
+                    <p className="font-bold text-sm text-white">
+                      {ord.eventTitle}
+                    </p>
+                    <p className="text-xs text-zinc-400">
+                      {ord.quantity}x {ord.tier} • Paid ₹
+                      {ord.totalPaid.toLocaleString("en-IN")}
+                    </p>
                   </div>
-                  <p className="font-bold text-sm text-white">
-                    {ord.eventTitle}
-                  </p>
-                  <p className="text-xs text-zinc-400">
-                    {ord.quantity}x {ord.tier} • Paid ₹
-                    {ord.totalPaid.toLocaleString("en-IN")}
-                  </p>
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
-            {/* Saved Events & Notifications */}
             <div className="space-y-6">
               <div className="rounded-3xl border border-white/10 bg-zinc-950 p-6 space-y-3">
                 <h2 className="text-lg font-black text-white flex items-center gap-2">
                   <Heart className="h-5 w-5 text-[#C5FF00]" />
-                  <span>Saved Events ({savedEventIds.length})</span>
+                  <span>
+                    Saved Events ({activeUser.savedEventIds.length})
+                  </span>
                 </h2>
-                {events
-                  .filter((e) => savedEventIds.includes(e.id))
-                  .map((ev) => (
-                    <div
-                      key={ev.id}
-                      onClick={() => openEventDetails(ev.id)}
-                      className="cursor-pointer flex items-center justify-between rounded-xl border border-white/10 bg-black p-3 hover:border-[#C5FF00]/50"
-                    >
-                      <div>
-                        <p className="text-xs font-bold text-white">
-                          {ev.title}
-                        </p>
-                        <p className="text-[11px] text-zinc-500">
-                          {ev.date} • {ev.city}
-                        </p>
+                {activeUser.savedEventIds.length === 0 ? (
+                  <p className="text-xs text-zinc-500">
+                    No saved events yet.
+                  </p>
+                ) : (
+                  events
+                    .filter((e) => activeUser.savedEventIds.includes(e.id))
+                    .map((ev) => (
+                      <div
+                        key={ev.id}
+                        onClick={() => openEventDetails(ev.id)}
+                        className="cursor-pointer flex items-center justify-between rounded-xl border border-white/10 bg-black p-3 hover:border-[#C5FF00]/50"
+                      >
+                        <div>
+                          <p className="text-xs font-bold text-white">
+                            {ev.title}
+                          </p>
+                          <p className="text-[11px] text-zinc-500">
+                            {ev.date} • {ev.city}
+                          </p>
+                        </div>
+                        <ArrowUpRight className="h-4 w-4 text-[#C5FF00]" />
                       </div>
-                      <ArrowUpRight className="h-4 w-4 text-[#C5FF00]" />
-                    </div>
-                  ))}
+                    ))
+                )}
               </div>
 
               <div className="rounded-3xl border border-white/10 bg-zinc-950 p-6 space-y-3">
@@ -1782,7 +2168,7 @@ export default function TixoraMarketplace() {
                   <Bell className="h-5 w-5 text-[#C5FF00]" />
                   <span>Recent Alerts</span>
                 </h2>
-                {notifications.map((n) => (
+                {activeUser.notifications.map((n) => (
                   <div
                     key={n.id}
                     className="rounded-xl border border-white/10 bg-black p-3 text-xs space-y-1"
@@ -1858,7 +2244,7 @@ export default function TixoraMarketplace() {
       {/* ==========================================
           VIEW 7: ADMIN DASHBOARD
       ========================================== */}
-      {activeTab === "admin" && (
+      {activeTab === "admin" && activeUser.role === "admin" && (
         <main className="mx-auto max-w-7xl px-4 sm:px-6 py-10 space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-6">
             <div>
@@ -1869,29 +2255,21 @@ export default function TixoraMarketplace() {
                 TIXORA Admin Console
               </h1>
             </div>
-
-            <button
-              type="button"
-              onClick={() =>
-                setUserRole((r) => (r === "admin" ? "user" : "admin"))
-              }
-              className="rounded-xl border border-[#C5FF00]/40 bg-[#C5FF00]/10 px-4 py-2 text-xs font-bold text-[#C5FF00]"
-            >
-              Active Role: {userRole.toUpperCase()} (Click to Toggle)
-            </button>
           </div>
 
-          {/* Admin KPIs */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
             {[
-              { label: "Total Users", value: "14,820" },
+              { label: "Registered Users", value: usersDb.length },
               {
                 label: "Active Listings",
                 value: listings.filter(
                   (l) => l.verificationStatus === "VERIFIED"
                 ).length,
               },
-              { label: "Completed Orders", value: orders.length + 1240 },
+              {
+                label: "Recorded Orders",
+                value: usersDb.reduce((sum, u) => sum + u.orders.length, 0),
+              },
               {
                 label: "Pending Verifications",
                 value: listings.filter(
@@ -1917,7 +2295,6 @@ export default function TixoraMarketplace() {
             ))}
           </div>
 
-          {/* Pending Ticket Verification Queue */}
           <div className="rounded-3xl border border-white/10 bg-zinc-950 p-6 space-y-4">
             <h2 className="text-xl font-black text-white">
               Ticket Verification &amp; Fraud Moderation Queue
@@ -2043,7 +2420,6 @@ export default function TixoraMarketplace() {
                   </p>
                 </div>
 
-                {/* Quantity Selector */}
                 <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-black p-4">
                   <span className="text-xs font-bold text-zinc-300">
                     Ticket Quantity
@@ -2071,7 +2447,6 @@ export default function TixoraMarketplace() {
                   </div>
                 </div>
 
-                {/* Itemized Pricing */}
                 {(() => {
                   const sub = checkoutListing.askingPrice * checkoutQty;
                   const fee = Math.round(sub * 0.08);
@@ -2105,7 +2480,6 @@ export default function TixoraMarketplace() {
                   );
                 })()}
 
-                {/* Payment Method Selector */}
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
@@ -2189,55 +2563,6 @@ export default function TixoraMarketplace() {
         </div>
       )}
 
-      {/* ==========================================
-          AUTH MODAL
-      ========================================== */}
-      {authModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md">
-          <div className="relative w-full max-w-md rounded-3xl border border-white/15 bg-zinc-950 p-6 sm:p-8 space-y-5">
-            <button
-              type="button"
-              onClick={() => setAuthModalOpen(false)}
-              className="absolute top-5 right-5 text-zinc-400 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <h3 className="text-2xl font-black text-white">
-              {authMode === "login" ? "Sign In to TIXORA" : "Create Account"}
-            </h3>
-            <input
-              type="text"
-              value={userName}
-              onChange={(e) => setUserName(e.target.value)}
-              placeholder="Display Name"
-              className="w-full rounded-xl border border-white/15 bg-black px-4 py-3 text-sm text-white"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                setIsLoggedIn(true);
-                setAuthModalOpen(false);
-                showToast(`Signed in as ${userName}`);
-              }}
-              className="w-full rounded-xl bg-[#C5FF00] py-3.5 text-xs font-black uppercase tracking-wider text-black"
-            >
-              Continue
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setAuthMode((m) => (m === "login" ? "signup" : "login"))
-              }
-              className="w-full text-xs text-zinc-400 hover:text-white"
-            >
-              {authMode === "login"
-                ? "Need an account? Sign up"
-                : "Already have an account? Log in"}
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* FOOTER */}
       <footer className="mt-20 border-t border-white/10 bg-black py-10 px-4 sm:px-6">
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
@@ -2262,13 +2587,15 @@ export default function TixoraMarketplace() {
             >
               Seller Terms
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("admin")}
-              className="hover:text-[#C5FF00]"
-            >
-              Verification Audit
-            </button>
+            {activeUser.role === "admin" && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("admin")}
+                className="hover:text-[#C5FF00]"
+              >
+                Verification Audit
+              </button>
+            )}
           </div>
         </div>
       </footer>
