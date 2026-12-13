@@ -1,79 +1,100 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import React from 'react';
-import { 
-  Radio,
-  Calendar,
-  Clock,
-  MapPin,
-  Ticket,
-  CheckCircle2,
-  X
-} from 'lucide-react';
+import React, { useState, useEffect, useRef } from "react";
+import {
+  Terminal,
+  Sparkles,
+  Code2,
+  Bot,
+  Globe,
+  Copy,
+  Check,
+  ArrowUpRight,
+  Gamepad2,
+  Zap,
+  Music,
+  Send,
+  RefreshCw,
+} from "lucide-react";
 
-function useScrollReveal() {
-  const [isRevealed, setIsRevealed] = useState(false);
-  const elementRef = useRef<HTMLDivElement>(null);
+// ==========================================
+// 1. CUSTOMIZE YOUR DETAILS HERE
+// ==========================================
+const PROFILE_DATA = {
+  name: "YOUR NAME", // <-- Put your name or handle here
+  tagline: "I build websites, Python bots & random internet experiments.",
+  location: "Bangalore, India",
+  status: "Probably debugging something at 2 AM",
+  instagram: "https://instagram.com/yourusername", // <-- Update link
+  github: "https://github.com/yourusername", // <-- Update link
+  discord: "yourusername", // <-- Your Discord tag for one-click copy
+  email: "you@example.com", // <-- Your email for one-click copy
+};
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
+const PROJECTS = [
+  {
+    title: "Insta Monitor Bot",
+    tag: "Python • Discord.py",
+    desc: "Automated Discord bot built in Python that tracks Instagram account activity and pushes real-time alerts.",
+    icon: <Bot className="h-5 w-5 text-emerald-400" />,
+    accent: "from-emerald-500/20 to-teal-500/5 border-emerald-500/30",
+    link: "#",
+  },
+  {
+    title: "Nightlife & Event Engines",
+    tag: "Next.js • Tailwind • Vercel",
+    desc: "High-contrast, zero-lag event landing pages with custom cursors, scroll reveals, and dynamic guestlist flows.",
+    icon: <Globe className="h-5 w-5 text-amber-400" />,
+    accent: "from-amber-500/20 to-orange-500/5 border-amber-500/30",
+    link: "#",
+  },
+  {
+    title: "Media & Stream Pipelines",
+    tag: "Automation • Video Workflows",
+    desc: "Custom scripts and fast workflows for clipping long-form streams and grabbing high-res media assets.",
+    icon: <Zap className="h-5 w-5 text-purple-400" />,
+    accent: "from-purple-500/20 to-pink-500/5 border-purple-500/30",
+    link: "#",
+  },
+];
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsRevealed(true);
-        } else {
-          setIsRevealed(false); 
-        }
-      },
-      { 
-        threshold: 0.02, 
-        rootMargin: "0px 0px -30px 0px" 
-      }
-    );
+const STACK = [
+  "Next.js",
+  "React",
+  "TypeScript",
+  "Tailwind CSS",
+  "Python",
+  "Discord.py",
+  "Git & GitHub",
+  "Vercel",
+];
 
-    const currentRef = elementRef.current;
-    if (currentRef) {
-      observer.observe(currentRef);
-    }
+// ==========================================
+// 2. MAIN COMPONENT
+// ==========================================
+export default function PersonalPlayground() {
+  const [copiedItem, setCopiedItem] = useState<string | null>(null);
+  const [partyMode, setPartyMode] = useState(false);
+  const [clickCount, setClickCount] = useState(0);
 
-    return () => {
-      if (currentRef) {
-        observer.unobserve(currentRef);
-      }
-    };
-  }, []);
+  // Interactive Terminal State
+  const [terminalInput, setTerminalInput] = useState("");
+  const [terminalHistory, setTerminalHistory] = useState<
+    { type: "cmd" | "out"; text: string }[]
+  >([
+    { type: "out", text: "Welcome to my corner of the internet." },
+    {
+      type: "out",
+      text: "Type 'help' to see available commands (or just scroll down).",
+    },
+  ]);
+  const terminalEndRef = useRef<HTMLDivElement>(null);
 
-  return { elementRef, isRevealed };
-}
-
-// -------------------------------------------------------------
-// 🔴 REPLACE THIS WITH YOUR NEW FORMSPREE FORM ID OR FULL URL 🔴
-// -------------------------------------------------------------
-const FORMSPREE_FORM_ID = "https://formspree.io/f/mdeaadyn"; // e.g., "xabcd123" or full URL "https://formspree.io/f/xabcd123"
-
-export default function TrapEntertainmentWebsite() {
-  const [isLoaded, setIsLoaded] = useState(false);
-  const [scrollY, setScrollY] = useState(0);
-  const [showPasses, setShowPasses] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState("Single Lady");
-  const [selectedEvent, setSelectedEvent] = useState({ id: "", title: "", subtitle: "", formValue: "" });
-  
-  const [isSubmitted, setIsSubmitted] = useState(false);
-
+  // Custom Cursor Refs (Kept smooth & zero-lag)
   const dotRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    window.scrollTo(0, 0);
-    setIsLoaded(true);
-
-    const handleScroll = () => {
-      setScrollY(window.scrollY);
-    };
-    window.addEventListener("scroll", handleScroll, { passive: true });
-
     let mouseX = -100;
     let mouseY = -100;
     let ringX = -100;
@@ -82,576 +103,399 @@ export default function TrapEntertainmentWebsite() {
     const handleMouseMove = (e: MouseEvent) => {
       mouseX = e.clientX;
       mouseY = e.clientY;
-      
       if (dotRef.current) {
         dotRef.current.style.transform = `translate3d(${mouseX - 4}px, ${mouseY - 4}px, 0)`;
       }
     };
 
-    const handleMouseOver = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (
-        target.tagName === 'BUTTON' || 
-        target.tagName === 'A' || 
-        target.closest('button') || 
-        target.closest('a') ||
-        target.classList.contains('clickable-target') ||
-        target.onclick
-      ) {
-        ringRef.current?.classList.add("w-14", "h-14", "bg-amber-400/10", "border-amber-400/80", "shadow-[0_0_20px_rgba(245,158,11,0.4)]", "scale-110");
-        ringRef.current?.classList.remove("w-7", "h-7", "bg-transparent", "border-neutral-500/40");
-      } else {
-        ringRef.current?.classList.remove("w-14", "h-14", "bg-amber-400/10", "border-amber-400/80", "shadow-[0_0_20px_rgba(245,158,11,0.4)]", "scale-110");
-        ringRef.current?.classList.add("w-7", "h-7", "bg-transparent", "border-neutral-500/40");
-      }
-    };
-
-    const renderCursorLoop = () => {
-      const ease = 0.15;
-      ringX += (mouseX - ringX) * ease;
-      ringY += (mouseY - ringY) * ease;
-
+    const renderLoop = () => {
+      ringX += (mouseX - ringX) * 0.16;
+      ringY += (mouseY - ringY) * 0.16;
       if (ringRef.current) {
-        const isHovered = ringRef.current.classList.contains("w-14");
-        const offset = isHovered ? 28 : 14;
-        ringRef.current.style.transform = `translate3d(${ringX - offset}px, ${ringY - offset}px, 0)`;
+        ringRef.current.style.transform = `translate3d(${ringX - 16}px, ${ringY - 16}px, 0)`;
       }
-
-      requestAnimationFrame(renderCursorLoop);
+      requestAnimationFrame(renderLoop);
     };
 
     window.addEventListener("mousemove", handleMouseMove, { passive: true });
-    window.addEventListener("mouseover", handleMouseOver, { passive: true });
-    const animationId = requestAnimationFrame(renderCursorLoop);
+    const animId = requestAnimationFrame(renderLoop);
 
     return () => {
-      window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseover", handleMouseOver);
-      cancelAnimationFrame(animationId);
+      cancelAnimationFrame(animId);
     };
   }, []);
 
-  const openBookingModal = (id: string, eventTitle: string, subtitle: string, formValue: string) => {
-    setSelectedEvent({ id: id, title: eventTitle, subtitle: subtitle, formValue: formValue });
-    setSelectedCategory("Single Lady");
-    setIsSubmitted(false);
-    setShowPasses(true);
+  useEffect(() => {
+    terminalEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [terminalHistory]);
+
+  const handleCopy = (text: string, label: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedItem(label);
+    setTimeout(() => setCopiedItem(null), 2000);
   };
 
-  const closeBookingModal = () => {
-    setShowPasses(false);
-    setIsSubmitted(false);
-  };
-
-  const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleTerminalSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const form = e.currentTarget;
-    const data = new FormData(form);
+    const raw = terminalInput.trim();
+    if (!raw) return;
 
-    const formEndpoint = FORMSPREE_FORM_ID.startsWith("http") 
-      ? FORMSPREE_FORM_ID 
-      : `https://formspree.io/f/${FORMSPREE_FORM_ID}`;
+    const cmd = raw.toLowerCase();
+    const newLogs: { type: "cmd" | "out"; text: string }[] = [
+      ...terminalHistory,
+      { type: "cmd", text: `> ${raw}` },
+    ];
 
-    try {
-      const response = await fetch(formEndpoint, {
-        method: "POST",
-        body: data,
-        headers: {
-          Accept: "application/json",
-        },
+    if (cmd === "help") {
+      newLogs.push({
+        type: "out",
+        text: "Commands: whoami | stack | vibe | status | clear",
       });
-
-      if (response.ok) {
-        setIsSubmitted(true);
-      } else {
-        alert("There was an issue submitting your request. Please check Formspree status or try again.");
-      }
-    } catch (error) {
-      alert("There was an issue submitting your request. Please try again.");
+    } else if (cmd === "whoami") {
+      newLogs.push({
+        type: "out",
+        text: `${PROFILE_DATA.name} — Builder based in ${PROFILE_DATA.location}.`,
+      });
+    } else if (cmd === "stack") {
+      newLogs.push({
+        type: "out",
+        text: `Daily drivers: ${STACK.join(", ")}`,
+      });
+    } else if (cmd === "status") {
+      newLogs.push({
+        type: "out",
+        text: `Current status: ${PROFILE_DATA.status}`,
+      });
+    } else if (cmd === "vibe") {
+      setPartyMode((prev) => !prev);
+      newLogs.push({
+        type: "out",
+        text: !partyMode
+          ? "Hyper-vibe mode ACTIVATED."
+          : "Back to stealth dark mode.",
+      });
+    } else if (cmd === "clear") {
+      setTerminalHistory([]);
+      setTerminalInput("");
+      return;
+    } else {
+      newLogs.push({
+        type: "out",
+        text: `Command not found: '${raw}'. Try typing 'help'.`,
+      });
     }
-  };
 
-  const heroScale = Math.max(0.88, 1 - scrollY / 2500);
-  const heroOpacity = Math.max(0, 1 - scrollY / 700);
-  const heroBlur = Math.min(6, scrollY / 140); 
-
-  const eventsHeaderReveal = useScrollReveal();
-  const eventsGridReveal = useScrollReveal();
-  const aboutReveal = useScrollReveal();
-
-  const handleLogoClick = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    setTimeout(() => {
-      window.location.reload();
-    }, 450); 
+    setTerminalHistory(newLogs);
+    setTerminalInput("");
   };
 
   return (
-    <div className={`min-h-screen bg-neutral-950 text-white font-sans selection:bg-amber-500 selection:text-black transition-opacity duration-1000 ease-out select-none md:cursor-none ${isLoaded ? 'opacity-100' : 'opacity-0'}`} style={{ scrollBehavior: 'smooth' }}>
-      
-      <style dangerouslySetInnerHTML={{__html: `
-        @media (min-width: 768px) {
-          a, button, [role="button"], .clickable-target, input, select, textarea {
-            cursor: none !important;
+    <div
+      className={`min-h-screen transition-colors duration-700 font-sans selection:bg-emerald-400 selection:text-black md:cursor-none ${
+        partyMode
+          ? "bg-gradient-to-br from-neutral-950 via-purple-950/30 to-emerald-950/30 text-white"
+          : "bg-neutral-950 text-neutral-100"
+      }`}
+    >
+      {/* Hide default cursor on desktop */}
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `
+          @media (min-width: 768px) {
+            a, button, input { cursor: none !important; }
           }
-        }
-      `}} />
+        `,
+        }}
+      />
 
-      <div 
+      {/* Custom Cursor */}
+      <div
         ref={dotRef}
-        className="hidden md:block fixed top-0 left-0 w-2 h-2 bg-amber-400 rounded-full pointer-events-none z-[9999] will-change-transform mix-blend-difference"
+        className={`hidden md:block fixed top-0 left-0 w-2 h-2 rounded-full pointer-events-none z-50 ${
+          partyMode ? "bg-fuchsia-400" : "bg-emerald-400"
+        }`}
         style={{ transform: "translate3d(-100px, -100px, 0)" }}
       />
-      <div 
+      <div
         ref={ringRef}
-        className="hidden md:block fixed top-0 left-0 rounded-full pointer-events-none z-[9998] will-change-transform border transition-all duration-300 ease-out w-7 h-7 bg-transparent border-neutral-500/40"
+        className={`hidden md:block fixed top-0 left-0 w-8 h-8 rounded-full border pointer-events-none z-50 transition-colors duration-300 ${
+          partyMode ? "border-fuchsia-400/50" : "border-emerald-400/40"
+        }`}
         style={{ transform: "translate3d(-100px, -100px, 0)" }}
       />
 
-      <header className="fixed top-0 left-0 right-0 z-50 pointer-events-none p-4 md:p-6 flex flex-row items-center justify-end">
-        <a 
-          href="https://www.instagram.com/trap.entz"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="pointer-events-auto flex items-center gap-2 px-5 py-3 rounded-xl bg-neutral-900/60 border border-neutral-800 backdrop-blur-md text-xs md:text-sm font-bold tracking-wide text-neutral-200 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:text-amber-400 hover:border-amber-400/40 hover:scale-[1.05] hover:shadow-[0_0_30px_rgba(245,158,11,0.2)] active:scale-95 group shadow-[0_4px_25px_rgba(0,0,0,0.7)]"
-        >
-          <div className="relative h-4 w-4 shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 transition-transform duration-300 group-hover:scale-110">
-              <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
-              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
-              <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
-            </svg>
-            <span className="absolute -top-1 -right-1 flex h-1.5 w-1.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-amber-500"></span>
-            </span>
+      {/* Top Floating Nav */}
+      <nav className="sticky top-0 z-40 backdrop-blur-md bg-neutral-950/70 border-b border-neutral-800/80">
+        <div className="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-2.5 font-mono text-sm font-bold tracking-tight">
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span>~/personal-space</span>
           </div>
-          <span>Instagram</span>
-        </a>
-      </header>
 
-      {/* Hero Section */}
-      <section id="home" className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-6 py-20 md:py-0 text-center">
-        <div className="absolute inset-0 z-0 bg-neutral-950">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(245,158,11,0.05)_0%,transparent_70%)]" />
-        </div>
-
-        <div className="absolute top-1/4 left-1/4 -z-10 h-72 w-72 rounded-full bg-amber-600/5 blur-3xl animate-pulse" style={{ animationDuration: '8s' }} />
-
-        <div 
-          className="relative z-10 max-w-4xl w-full will-change-transform transform transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
-          style={{
-            transform: `scale(${heroScale}) translateY(${scrollY * 0.05}px)`,
-            opacity: heroOpacity,
-            filter: `blur(${heroBlur}px)`
-          }}
-        >
-          <p className="mb-4 flex items-center justify-center gap-2 text-xs md:text-sm uppercase tracking-[0.5em] text-amber-400 font-bold drop-shadow-md">
-            Trap Entertainment Presents
-          </p>
-          
-          <img
-            src="/logo.png"
-            alt="Trap Ent Logo"
-            onClick={handleLogoClick}
-            className="mx-auto mb-6 md:mb-8 w-36 md:w-52 drop-shadow-[0_0_35px_rgba(245,158,11,0.3)] transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-105 hover:drop-shadow-[0_0_50px_rgba(245,158,11,0.5)] cursor-pointer clickable-target active:scale-95 active:brightness-125"
-          />
-          
-          <h1 className="text-4xl font-black leading-tight md:text-6xl tracking-tight text-neutral-100 max-w-3xl mx-auto drop-shadow-lg">
-            Elevating Bangalore's nightlife through
-            <span className="block text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 mt-2">
-              niche, ultra-premium party experiences
-            </span>
-          </h1>
-
-          <div className="mt-8 md:mt-10 flex flex-col sm:flex-row items-center justify-center gap-4 px-4 w-full max-w-md mx-auto sm:max-w-none">
-            <a
-              href="#event"
-              onClick={(e) => {
-                e.preventDefault();
-                document.getElementById("event")?.scrollIntoView({ behavior: "smooth" });
-              }}
-              className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 px-10 py-4 text-base md:text-lg font-bold text-black transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] transform active:scale-95 hover:scale-[1.04] hover:shadow-[0_0_30px_rgba(245,158,11,0.5)]"
-            >
-              EXPLORE ACTIVE SHOWCASES
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* Active Curation Showcase Section */}
-      <section id="event" className="mx-auto max-w-7xl px-6 py-24 border-t border-amber-500/5">
-        <div 
-          ref={eventsHeaderReveal.elementRef}
-          className={`mb-12 md:mb-16 text-center transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] transform will-change-transform ${
-            eventsHeaderReveal.isRevealed ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-6"
-          }`}
-        >
-          <p className="mb-3 text-xs uppercase tracking-[0.3em] text-amber-400 font-bold tracking-widest">
-            Now Live
-          </p>
-          <h2 className="text-3xl font-bold md:text-5xl tracking-tight text-neutral-100 uppercase">
-            Active Showcases
-          </h2>
-        </div>
-
-        <div 
-          ref={eventsGridReveal.elementRef}
-          className={`transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] transform will-change-transform ${
-            eventsGridReveal.isRevealed ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-[0.97] translate-y-12"
-          }`}
-        >
-          {/* Side-by-Side Events Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-5xl mx-auto w-full">
-            
-            {/* EVENT 1: SON OF SON @ CAVORE (09 OCT FRIDAY) */}
-            <div className="group relative flex flex-col rounded-3xl border border-neutral-800 bg-neutral-900/30 shadow-2xl overflow-hidden backdrop-blur-md transition-all duration-500 hover:border-amber-500/50 hover:shadow-[0_0_40px_rgba(245,158,11,0.25)]">
-              
-              {/* Poster Image Container */}
-              <div className="relative w-full aspect-[4/5] bg-neutral-950 flex flex-col justify-between p-6 overflow-hidden">
-                <img 
-                  src="/son-of-son.png" 
-                  alt="Son of Son Event Poster" 
-                  className="absolute inset-0 w-full h-full object-cover object-center transform transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03] will-change-transform"
-                />
-                <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/60 via-transparent to-neutral-950/90 z-10" />
-                
-                <div className="relative z-20 flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 px-3 py-1 text-[10px] uppercase font-bold tracking-widest text-emerald-400 w-fit backdrop-blur-md shadow-lg">
-                  <Radio className="h-3 w-3 animate-pulse text-emerald-400" />
-                  <span>Free Guestlist Open • 21+ Only</span>
-                </div>
-
-                <div className="relative z-20 mt-auto">
-                  <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-400 block mb-1 drop-shadow">PRODUCED BY SOURBERRY & PARADOX</span>
-                  <h4 className="text-3xl font-black text-white tracking-tight uppercase group-hover:text-amber-400 transition-colors duration-300 drop-shadow-md">SON OF SON</h4>
-                  <p className="text-xs text-neutral-300 font-medium mt-1 uppercase tracking-wider drop-shadow">LIVE AT CAVORE BANGALORE</p>
-                </div>
-              </div>
-
-              {/* Event Details & Booking Button */}
-              <div className="p-6 md:p-8 flex flex-col justify-between flex-grow">
-                <div>
-                  <h3 className="text-2xl font-black uppercase tracking-tight text-neutral-100 mb-2">
-                    SON OF SON @ CAVORE
-                  </h3>
-                  <p className="text-xs text-neutral-400 font-light leading-relaxed mb-6">
-                    A stellar Friday night showcasing Son of Son live at Cavore, Bangalore. Produced by Sourberry & Paradox in partnership with Trap Ent.
-                  </p>
-
-                  <div className="space-y-3 mb-8">
-                    <div className="flex items-center gap-3 text-sm text-neutral-300">
-                      <Calendar className="h-4 w-4 text-amber-400 shrink-0" />
-                      <span className="font-medium">Friday, 09th October</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-sm text-neutral-300">
-                      <Clock className="h-4 w-4 text-amber-400 shrink-0" />
-                      <span className="font-medium">8:00 PM Onwards</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-sm text-neutral-300">
-                      <MapPin className="h-4 w-4 text-amber-400 shrink-0" />
-                      <span className="font-medium">Cavore, Bangalore</span>
-                    </div>
-                  </div>
-                </div>
-
-                <button 
-                  type="button"
-                  onClick={() => openBookingModal("sonofson", "SON OF SON GUESTLIST", "Cavore Friday night allocation", "SON OF SON @ Cavore (09 Oct)")}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 py-4 text-xs font-bold uppercase tracking-wider text-black transition-all duration-300 active:scale-95 shadow-[0_4px_15px_rgba(245,158,11,0.2)] hover:shadow-[0_4px_25px_rgba(245,158,11,0.35)]"
-                >
-                  <Ticket className="h-4 w-4" /> BOOK PASSES / GUESTLIST
-                </button>
-              </div>
-            </div>
-
-            {/* EVENT 2: CODE RED @ HEYOU (10 OCT SATURDAY) */}
-            <div className="group relative flex flex-col rounded-3xl border border-neutral-800 bg-neutral-900/30 shadow-2xl overflow-hidden backdrop-blur-md transition-all duration-500 hover:border-red-500/50 hover:shadow-[0_0_40px_rgba(239,68,68,0.25)]">
-              
-              {/* Poster Image Container */}
-              <div className="relative w-full aspect-[4/5] bg-neutral-950 flex flex-col justify-between p-6 overflow-hidden">
-                <img 
-                  src="/code-red.png" 
-                  alt="Code Red Event Poster" 
-                  className="absolute inset-0 w-full h-full object-cover object-center transform transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03] will-change-transform"
-                />
-                <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/60 via-transparent to-neutral-950/90 z-10" />
-                
-                <div className="relative z-20 flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 px-3 py-1 text-[10px] uppercase font-bold tracking-widest text-emerald-400 w-fit backdrop-blur-md shadow-lg">
-                  <Radio className="h-3 w-3 animate-pulse text-emerald-400" />
-                  <span>Free Guestlist Open • 21+ Only</span>
-                </div>
-
-                <div className="relative z-20 mt-auto">
-                  <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-red-500 block mb-1 drop-shadow">UK Punjabi • Commercial • Hip/Hop</span>
-                  <h4 className="text-3xl font-black text-white tracking-tight uppercase group-hover:text-amber-400 transition-colors duration-300 drop-shadow-md">CODE RED</h4>
-                  <p className="text-xs text-neutral-300 font-medium mt-1 uppercase tracking-wider drop-shadow">FEAT. I AM FELIX • CRIS</p>
-                </div>
-              </div>
-
-              {/* Event Details & Booking Button */}
-              <div className="p-6 md:p-8 flex flex-col justify-between flex-grow">
-                <div>
-                  <h3 className="text-2xl font-black uppercase tracking-tight text-neutral-100 mb-2">
-                    CODE RED @ HEYOU
-                  </h3>
-                  <p className="text-xs text-neutral-400 font-light leading-relaxed mb-6">
-                    A high-octane UK Punjabi, Commercial & Hip-Hop Saturday night presented by Heyou & Heineken 0.0. Featuring i AM FELIX and CRIS.
-                  </p>
-
-                  <div className="space-y-3 mb-8">
-                    <div className="flex items-center gap-3 text-sm text-neutral-300">
-                      <Calendar className="h-4 w-4 text-amber-400 shrink-0" />
-                      <span className="font-medium">Saturday, 10th October</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-sm text-neutral-300">
-                      <Clock className="h-4 w-4 text-amber-400 shrink-0" />
-                      <span className="font-medium">9:00 PM Onwards</span>
-                    </div>
-                    <div className="flex items-center gap-3 text-sm text-neutral-300">
-                      <MapPin className="h-4 w-4 text-amber-400 shrink-0" />
-                      <span className="font-medium">Heyou, MG Road, Bangalore</span>
-                    </div>
-                  </div>
-                </div>
-
-                <button 
-                  type="button"
-                  onClick={() => openBookingModal("codered", "CODE RED GUESTLIST", "Heyou Saturday night allocation", "CODE RED @ Heyou MG Road (10 Oct)")}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 py-4 text-xs font-bold uppercase tracking-wider text-black transition-all duration-300 active:scale-95 shadow-[0_4px_15px_rgba(245,158,11,0.2)] hover:shadow-[0_4px_25px_rgba(245,158,11,0.35)]"
-                >
-                  <Ticket className="h-4 w-4" /> BOOK PASSES / GUESTLIST
-                </button>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* About Section */}
-      <section id="about" className="mx-auto max-w-5xl px-6 py-20 border-t border-amber-500/5">
-        <div 
-          ref={aboutReveal.elementRef}
-          className={`transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] transform will-change-transform ${
-            aboutReveal.isRevealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
-          }`}
-        >
-          <div className="rounded-3xl border border-neutral-900 bg-neutral-900/20 p-8 md:p-12 text-center backdrop-blur-sm relative overflow-hidden">
-            <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-amber-500/5 rounded-full blur-3xl pointer-events-none" />
-            <p className="text-xs uppercase tracking-[0.3em] text-amber-400 font-bold mb-3">About Trap Ent</p>
-            <h2 className="text-3xl md:text-4xl font-black text-white uppercase tracking-tight mb-6">
-              Curators of Bangalore's Premium Nightlife
-            </h2>
-            <p className="text-neutral-400 text-sm md:text-base leading-relaxed max-w-3xl mx-auto font-light">
-              Trap Entertainment delivers high-energy, meticulously curated nightlife events across premier venues in Bangalore. Bringing world-class talent, intimate crowds, and unforgettable visual & audio productions.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Footer Section */}
-      <footer className="border-t border-neutral-900 py-10 px-6 text-center text-xs text-neutral-500">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <p>© {new Date().getFullYear()} Trap Entertainment. All rights reserved.</p>
-          <div className="flex items-center gap-6">
-            <a 
-              href="https://www.instagram.com/trap.entz" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="hover:text-amber-400 transition-colors"
-            >
-              Instagram
-            </a>
-            <a 
-              href="tel:+916361711779" 
-              className="hover:text-amber-400 transition-colors"
-            >
-              Reservations: +91 63617 11779
-            </a>
-          </div>
-        </div>
-      </footer>
-
-      {/* Booking Form Overlay Modal */}
-      {showPasses && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/95 overflow-y-auto animate-in fade-in duration-300 backdrop-blur-md">
-          <div className="relative w-full max-w-lg my-auto mx-auto border rounded-3xl p-6 md:p-8 shadow-2xl bg-[#0d0d0d] border-neutral-800/80 animate-in zoom-in-95 slide-in-from-bottom-4 duration-500 ease-out">
-            
+          <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={closeBookingModal}
-              className="absolute top-4 right-4 text-neutral-500 hover:text-amber-400 transition-colors p-2 bg-neutral-900/80 rounded-full z-50 border border-neutral-800"
+              onClick={() => setPartyMode(!partyMode)}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all active:scale-95 ${
+                partyMode
+                  ? "bg-fuchsia-500/20 border-fuchsia-400 text-fuchsia-300 shadow-[0_0_20px_rgba(232,121,249,0.3)]"
+                  : "bg-neutral-900 border-neutral-800 text-neutral-300 hover:border-emerald-400/50"
+              }`}
             >
-              <X className="h-4 w-4" />
+              <Sparkles className="h-3.5 w-3.5" />
+              {partyMode ? "Vibe: ON" : "Switch Vibe"}
             </button>
-
-            {!isSubmitted ? (
-              <>
-                <div className="text-center mb-6">
-                  <span className="text-[10px] font-bold tracking-[0.25em] text-amber-500 uppercase block mb-1">SELECT TICKETS</span>
-                  <h3 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-white">
-                    {selectedEvent.title}
-                  </h3>
-                  <p className="text-xs text-neutral-400 mt-1 font-normal">
-                    {selectedEvent.subtitle}. Complete your pass selection below.
-                  </p>
-                </div>
-
-                <div className="space-y-5">
-                  
-                  {/* Ticket Options Stack */}
-                  <div className="space-y-3">
-                    
-                    {/* Option 1: Single Lady */}
-                    <div 
-                      onClick={() => setSelectedCategory("Single Lady")}
-                      className={`cursor-pointer rounded-2xl border p-4 transition-all duration-300 flex items-center justify-between ${
-                        selectedCategory === "Single Lady" 
-                          ? "border-amber-500 bg-amber-500/5 shadow-[0_0_15px_rgba(245,158,11,0.15)]" 
-                          : "border-neutral-800/80 bg-neutral-900/30 hover:border-neutral-700"
-                      }`}
-                    >
-                      <div className="pr-2">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="font-bold text-white text-sm">Rsvp - Single Lady [Free Entry]</span>
-                          <span className="text-[9px] font-extrabold text-emerald-400 uppercase bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded-full tracking-wider">FREE</span>
-                        </div>
-                        <p className="text-xs text-neutral-400 font-light leading-snug">Permits Free Entry For One Single Lady All Night Long.</p>
-                      </div>
-                      <div className="shrink-0 ml-2">
-                        <div className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${selectedCategory === "Single Lady" ? "border-amber-400 bg-amber-400" : "border-neutral-700 bg-neutral-900"}`}>
-                          {selectedCategory === "Single Lady" && <div className="w-2 h-2 rounded-full bg-black" />}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Option 2: Couple */}
-                    <div 
-                      onClick={() => setSelectedCategory("Couple")}
-                      className={`cursor-pointer rounded-2xl border p-4 transition-all duration-300 flex items-center justify-between ${
-                        selectedCategory === "Couple" 
-                          ? "border-amber-500 bg-amber-500/5 shadow-[0_0_15px_rgba(245,158,11,0.15)]" 
-                          : "border-neutral-800/80 bg-neutral-900/30 hover:border-neutral-700"
-                      }`}
-                    >
-                      <div className="pr-2">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="font-bold text-white text-sm">Couple [Free Entry]</span>
-                          <span className="text-[9px] font-extrabold text-emerald-400 uppercase bg-emerald-950/60 border border-emerald-500/30 px-2 py-0.5 rounded-full tracking-wider">RSVP</span>
-                        </div>
-                        <p className="text-xs text-neutral-400 font-light leading-snug">Permits Free Entry To One Couple Via Trap Guestlist.</p>
-                      </div>
-                      <div className="shrink-0 ml-2">
-                        <div className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${selectedCategory === "Couple" ? "border-amber-400 bg-amber-400" : "border-neutral-700 bg-neutral-900"}`}>
-                          {selectedCategory === "Couple" && <div className="w-2 h-2 rounded-full bg-black" />}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Option 3: Stags */}
-                    <div 
-                      onClick={() => setSelectedCategory("Stag")}
-                      className={`cursor-pointer rounded-2xl border p-4 transition-all duration-300 flex items-center justify-between ${
-                        selectedCategory === "Stag" 
-                          ? "border-amber-500 bg-amber-500/5 shadow-[0_0_15px_rgba(245,158,11,0.15)]" 
-                          : "border-neutral-800/80 bg-neutral-900/30 hover:border-neutral-700"
-                      }`}
-                    >
-                      <div className="pr-2">
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="font-bold text-white text-sm">Rsvp - Stags [Mandatory Cover]</span>
-                          <span className="text-[9px] font-extrabold text-amber-500 uppercase bg-amber-950/60 border border-amber-500/30 px-2 py-0.5 rounded-full tracking-wider">RSVP</span>
-                        </div>
-                        <p className="text-xs text-neutral-400 font-light leading-snug">Mandatory Cover Charges Will Be Applicable As Per Club Rules And Regulations.</p>
-                      </div>
-                      <div className="shrink-0 ml-2">
-                        <div className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${selectedCategory === "Stag" ? "border-amber-400 bg-amber-400" : "border-neutral-700 bg-neutral-900"}`}>
-                          {selectedCategory === "Stag" && <div className="w-2 h-2 rounded-full bg-black" />}
-                        </div>
-                      </div>
-                    </div>
-
-                  </div>
-
-                  {/* Form Submission Input Section */}
-                  <div className="bg-neutral-900/40 border border-neutral-800/60 rounded-2xl p-5">
-                    <form onSubmit={handleFormSubmit} className="space-y-4">
-                      
-                      <input 
-                        type="hidden" 
-                        name="Event" 
-                        value={selectedEvent.formValue} 
-                      />
-                      <input 
-                        type="hidden" 
-                        name="Category" 
-                        value={selectedCategory} 
-                      />
-
-                      {selectedCategory === "Couple" ? (
-                        <div className="space-y-3 animate-in fade-in duration-300">
-                          <div>
-                            <label className="mb-1 block text-[10px] font-bold text-neutral-400 uppercase tracking-widest">PARTNER 1 NAME</label>
-                            <input type="text" name="partner1_name" required className="w-full rounded-xl border border-neutral-800 bg-black/60 px-4 py-2.5 text-white text-sm outline-none focus:border-amber-500/60 transition-colors" />
-                          </div>
-                          <div>
-                            <label className="mb-1 block text-[10px] font-bold text-neutral-400 uppercase tracking-widest">PARTNER 2 NAME</label>
-                            <input type="text" name="partner2_name" required className="w-full rounded-xl border border-neutral-800 bg-black/60 px-4 py-2.5 text-white text-sm outline-none focus:border-amber-500/60 transition-colors" />
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="animate-in fade-in duration-300">
-                          <label className="mb-1 block text-[10px] font-bold text-neutral-400 uppercase tracking-widest">YOUR FULL NAME</label>
-                          <input type="text" name="name" required className="w-full rounded-xl border border-neutral-800 bg-black/60 px-4 py-2.5 text-white text-sm outline-none focus:border-amber-500/60 transition-colors" />
-                        </div>
-                      )}
-
-                      <div>
-                        <label className="mb-1 block text-[10px] font-bold text-neutral-400 uppercase tracking-widest">CONTACT INFO</label>
-                        <input type="text" name="contact" required placeholder="Phone number" className="w-full rounded-xl border border-neutral-800 bg-black/60 px-4 py-2.5 text-white text-sm outline-none focus:border-amber-500/60 transition-colors" />
-                      </div>
-
-                      <button 
-                        type="submit" 
-                        className="w-full py-3.5 mt-2 rounded-xl text-black font-extrabold uppercase text-xs tracking-wider transition-all shadow-lg active:scale-95 bg-amber-400 hover:bg-amber-300"
-                      >
-                        Reserve Pass ({selectedCategory})
-                      </button>
-                    </form>
-                  </div>
-
-                </div>
-              </>
-            ) : (
-              /* Submission Confirmation Screen */
-              <div className="text-center py-10 px-2 space-y-5 max-w-sm mx-auto animate-in fade-in zoom-in-95 duration-300">
-                <CheckCircle2 className="h-14 w-14 text-amber-400 mx-auto animate-bounce" />
-                <h3 className="text-2xl font-black uppercase text-white tracking-tight">
-                  Pass Reserved!
-                </h3>
-                <div className="bg-neutral-900/80 border border-amber-500/30 rounded-2xl p-5 space-y-2 text-neutral-300">
-                  <p className="text-xs font-medium">
-                    Your pass reservation has been recorded.
-                  </p>
-                  <p className="text-sm md:text-base font-bold text-amber-400 bg-black/70 py-2.5 px-3 rounded-xl border border-amber-500/20">
-                    Mention <span className="text-white font-black underline decoration-amber-400">"Trap Guestlist"</span> at entry.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={closeBookingModal}
-                  className="px-6 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold text-xs uppercase tracking-wider transition-all"
-                >
-                  Close Window
-                </button>
-              </div>
-            )}
-
           </div>
         </div>
-      )}
+      </nav>
 
+      {/* Main Content Container */}
+      <main className="max-w-5xl mx-auto px-6 py-14 space-y-20">
+        {/* HERO + INTERACTIVE TERMINAL */}
+        <section className="grid gap-10 lg:grid-cols-12 lg:items-center">
+          <div className="lg:col-span-7 space-y-6">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-neutral-900 border border-neutral-800 text-xs font-mono text-neutral-300">
+              <span className="text-emerald-400">●</span> {PROFILE_DATA.location}
+            </div>
+
+            <h1 className="text-4xl sm:text-6xl font-black tracking-tight leading-[1.08]">
+              Yo, I&apos;m{" "}
+              <span
+                className={`text-transparent bg-clip-text bg-gradient-to-r ${
+                  partyMode
+                    ? "from-fuchsia-400 via-purple-400 to-cyan-400"
+                    : "from-emerald-400 via-teal-300 to-cyan-400"
+                }`}
+              >
+                {PROFILE_DATA.name}
+              </span>
+              .
+            </h1>
+
+            <p className="text-base sm:text-lg text-neutral-400 max-w-xl leading-relaxed">
+              {PROFILE_DATA.tagline} Currently:{" "}
+              <span className="text-neutral-200 font-medium">
+                {PROFILE_DATA.status}
+              </span>
+              .
+            </p>
+
+            {/* Quick Action Buttons */}
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => handleCopy(PROFILE_DATA.discord, "discord")}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-sm font-semibold transition-all active:scale-95"
+              >
+                {copiedItem === "discord" ? (
+                  <>
+                    <Check className="h-4 w-4 text-emerald-400" />
+                    <span className="text-emerald-400">Copied Discord!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4 text-neutral-400" />
+                    <span>Discord: {PROFILE_DATA.discord}</span>
+                  </>
+                )}
+              </button>
+
+              <a
+                href={PROFILE_DATA.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-400 text-black font-bold text-sm hover:brightness-110 transition-all active:scale-95"
+              >
+                <span>Instagram</span>
+                <ArrowUpRight className="h-4 w-4" />
+              </a>
+            </div>
+          </div>
+
+          {/* Interactive Mini Terminal */}
+          <div className="lg:col-span-5">
+            <div className="rounded-2xl border border-neutral-800 bg-neutral-900/80 shadow-2xl overflow-hidden backdrop-blur">
+              {/* Terminal Top Bar */}
+              <div className="flex items-center justify-between px-4 py-3 bg-neutral-900 border-b border-neutral-800">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-full bg-red-500/80" />
+                  <span className="h-3 w-3 rounded-full bg-amber-500/80" />
+                  <span className="h-3 w-3 rounded-full bg-emerald-500/80" />
+                </div>
+                <span className="text-[11px] font-mono text-neutral-500 flex items-center gap-1">
+                  <Terminal className="h-3 w-3" /> bash — interactive
+                </span>
+              </div>
+
+              {/* Terminal Output */}
+              <div className="p-4 h-56 overflow-y-auto font-mono text-xs space-y-2 text-neutral-300">
+                {terminalHistory.map((line, i) => (
+                  <div
+                    key={i}
+                    className={
+                      line.type === "cmd"
+                        ? "text-emerald-400 font-bold"
+                        : "text-neutral-300"
+                    }
+                  >
+                    {line.text}
+                  </div>
+                ))}
+                <div ref={terminalEndRef} />
+              </div>
+
+              {/* Terminal Input */}
+              <form
+                onSubmit={handleTerminalSubmit}
+                className="flex items-center border-t border-neutral-800 bg-neutral-950/60 px-3 py-2.5"
+              >
+                <span className="text-emerald-400 font-mono text-xs mr-2">
+                  $
+                </span>
+                <input
+                  type="text"
+                  value={terminalInput}
+                  onChange={(e) => setTerminalInput(e.target.value)}
+                  placeholder="Type 'help' or 'vibe'..."
+                  className="w-full bg-transparent text-xs font-mono text-white outline-none placeholder:text-neutral-600"
+                />
+                <button
+                  type="submit"
+                  className="text-neutral-500 hover:text-emerald-400 transition-colors"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                </button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        {/* PROJECTS BENTO GRID */}
+        <section className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-mono uppercase tracking-widest text-emerald-400">
+                // Stuff I&apos;ve Built
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight mt-1">
+                Projects & Side Quests
+              </h2>
+            </div>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-3">
+            {PROJECTS.map((project) => (
+              <div
+                key={project.title}
+                className={`group relative rounded-3xl border bg-gradient-to-b ${project.accent} p-6 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl`}
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="p-3 rounded-2xl bg-neutral-950/80 border border-neutral-800">
+                      {project.icon}
+                    </div>
+                    <span className="text-[11px] font-mono text-neutral-400 bg-neutral-950/70 px-2.5 py-1 rounded-full border border-neutral-800">
+                      {project.tag}
+                    </span>
+                  </div>
+
+                  <h3 className="text-xl font-bold text-white group-hover:text-emerald-300 transition-colors">
+                    {project.title}
+                  </h3>
+                  <p className="mt-2.5 text-sm text-neutral-400 leading-relaxed">
+                    {project.desc}
+                  </p>
+                </div>
+
+                <div className="mt-6 pt-4 border-t border-neutral-800/60 flex items-center justify-between text-xs font-mono text-neutral-400">
+                  <span>Status: Shipped</span>
+                  <Code2 className="h-4 w-4 text-neutral-500 group-hover:text-white transition-colors" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* FUN INTERACTIVE WIDGET + TECH STACK */}
+        <section className="grid gap-6 md:grid-cols-12">
+          {/* Tech Stack Card */}
+          <div className="md:col-span-7 rounded-3xl border border-neutral-800 bg-neutral-900/40 p-6 sm:p-8 flex flex-col justify-between">
+            <div>
+              <p className="text-xs font-mono uppercase tracking-widest text-emerald-400">
+                // Toolkit
+              </p>
+              <h3 className="text-2xl font-bold mt-1">Tools I Mess With</h3>
+              <p className="text-sm text-neutral-400 mt-1">
+                Everything I use to build, break, and deploy things fast.
+              </p>
+
+              <div className="flex flex-wrap gap-2.5 mt-6">
+                {STACK.map((tech) => (
+                  <span
+                    key={tech}
+                    className="px-3.5 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-xs font-mono text-neutral-200 hover:border-emerald-400/50 hover:text-emerald-300 transition-colors"
+                  >
+                    {tech}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Useless / Fun Clicker Card */}
+          <div className="md:col-span-5 rounded-3xl border border-neutral-800 bg-neutral-900/40 p-6 sm:p-8 flex flex-col items-center justify-center text-center">
+            <Gamepad2 className="h-8 w-8 text-emerald-400 mb-3" />
+            <h3 className="text-lg font-bold">Dopamine Button</h3>
+            <p className="text-xs text-neutral-400 mt-1 mb-5">
+              Does literally nothing except increment a counter.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setClickCount((c) => c + 1)}
+              className="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-black font-black text-sm tracking-wide hover:scale-105 active:scale-95 transition-transform shadow-lg"
+            >
+              Clicked {clickCount} {clickCount === 1 ? "time" : "times"}
+            </button>
+
+            {clickCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setClickCount(0)}
+                className="mt-3 inline-flex items-center gap-1 text-[11px] font-mono text-neutral-500 hover:text-neutral-300"
+              >
+                <RefreshCw className="h-3 w-3" /> reset
+              </button>
+            )}
+          </div>
+        </section>
+
+        {/* FOOTER / CONTACT */}
+        <footer className="pt-8 border-t border-neutral-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500 font-mono">
+          <div>
+            Built from scratch • Hosted on Vercel
+          </div>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => handleCopy(PROFILE_DATA.email, "email")}
+              className="hover:text-emerald-400 transition-colors"
+            >
+              {copiedItem === "email" ? "Email Copied!" : PROFILE_DATA.email}
+            </button>
+            <span>•</span>
+            <a
+              href={PROFILE_DATA.github}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-emerald-400 transition-colors"
+            >
+              GitHub
+            </a>
+          </div>
+        </footer>
+      </main>
     </div>
   );
 }
